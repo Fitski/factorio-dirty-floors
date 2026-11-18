@@ -79,15 +79,17 @@ end
 
 -- One step of a walker onto tile (x, y): its dirt counter steps, and the print it leaves, if any, waits on the
 -- work budget. `walker` and `key` name the walker's dirt counter (dirty-feet.lua); `mark` is the kind of
--- print (dirt_names.MARKS); `direction` the way the print points. A tile no walker can stand on is no step.
-local function step(walker, key, mark, surface, x, y, direction)
+-- print (dirt_names.MARKS); `direction` the way the print points; `reach` how many times the footprint
+-- distance the walker's trail is. A tile no walker can stand on is no step.
+local function step(walker, key, mark, surface, x, y, direction, reach)
   local tile_name = surface.get_tile(x, y).name
   local paved = paved_floors.is_paved(tile_name)
   if not paved and not can_stand(tile_name) then return end
-  local distance = settings.global[names.setting_footprint_distance].value
+  local distance = settings.global[names.setting_footprint_distance].value * reach
 
   -- The feet touch the floor whether or not the print can land, so the step always counts.
-  local shade, colour = feet.step(walker, key, paved, distance, not paved and planet_colour(surface) or nil)
+  local colour_here = not paved and planet_colour(surface) or nil
+  local shade, colour = feet.step(walker, key, paved, distance, colour_here, feet.DIRT_PER_STEP * reach)
   if not shade then return end
 
   budget.add({
@@ -108,12 +110,16 @@ function footprints.player_moved(player)
   local body = walkers.player_body(player)
   if not body then return end
   local x, y = math.floor(body.position.x), math.floor(body.position.y)
-  step("player", player.index, "player", body.surface, x, y, walkers.heading(player, body))
+  step("player", player.index, "player", body.surface, x, y, walkers.heading(player, body), 1)
 end
+
+-- Tyres and legs hold more dirt than feet: a vehicle's trail is VEHICLE_REACH times the footprint distance,
+-- and it picks up dirt that many times faster, so a full trail takes as many grass steps as a player's.
+footprints.VEHICLE_REACH = 2
 
 -- A vehicle stepped onto tile (x, y) of `surface`. Its dirt counter is keyed by its unit_number.
 function footprints.vehicle_stepped(unit_number, mark, surface, x, y, direction)
-  step("vehicle", unit_number, mark, surface, x, y, direction)
+  step("vehicle", unit_number, mark, surface, x, y, direction, footprints.VEHICLE_REACH)
 end
 
 -- Whether a waiting print can still land: the tile may have changed since the step. The surface may be

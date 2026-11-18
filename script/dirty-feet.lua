@@ -43,17 +43,18 @@ local function entry_of(walkers, key)
 end
 
 -- One step of one walker. `paved` is true on a paved floor; `distance` is the footprint distance setting;
--- `colour` is the footprint colour of the ground stepped on, used only on natural ground.
+-- `colour` is the footprint colour of the ground stepped on, used only on natural ground. `pickup` is the dirt a
+-- natural-ground step adds (DIRT_PER_STEP when not given).
 -- Returns the shade of the print this step leaves (1 faintest .. dirt_names.SHADES darkest) and its colour,
 -- or nil.
-function feet.step(kind, key, paved, distance, colour)
+function feet.step(kind, key, paved, distance, colour, pickup)
   local walkers = walkers_of(kind, true)
   local entry = entry_of(walkers, key)
   -- Capped to the current distance each step, so a lowered setting takes hold at once.
   local dirt = math.min(entry and entry.dirt or 0, distance)
 
   if not paved then
-    dirt = math.min(dirt + feet.DIRT_PER_STEP, distance)
+    dirt = math.min(dirt + (pickup or feet.DIRT_PER_STEP), distance)
     if entry then
       entry.dirt, entry.colour = dirt, colour
     else
