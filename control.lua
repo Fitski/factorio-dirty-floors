@@ -6,6 +6,7 @@ local footprints = require("script.footprints")
 local budget = require("script.budget")
 local vehicles = require("script.vehicles")
 local enemies = require("script.enemies")
+local demolishers = require("script.demolishers")
 local paved_areas = require("script.paved-areas")
 local walkers = require("script.walkers")
 local cost = require("script.cost-check")
@@ -19,6 +20,7 @@ local function init()
   budget.init()
   vehicles.init()
   enemies.init()
+  demolishers.init()
   paved_areas.init()
 end
 script.on_init(init)
@@ -61,6 +63,11 @@ script.on_event(defines.events.on_unit_added_to_group, function(event)
   cost.measure(enemies.unit_added, event)
 end)
 
+-- Every demolisher is followed from when it is created: by the map generator, a script or a clone.
+script.on_event(defines.events.on_segmented_unit_created, function(event)
+  cost.measure(demolishers.created, event)
+end)
+
 -- A mined floor takes its prints with it, and so does a tile placed over it that is not a paved floor. A paved
 -- floor placed marks its chunk as one that holds paved floor.
 for _, id in ipairs({ defines.events.on_player_mined_tile, defines.events.on_robot_mined_tile }) do
@@ -84,11 +91,12 @@ for _, id in ipairs({ defines.events.on_surface_deleted, defines.events.on_surfa
 end
 script.on_event(defines.events.on_chunk_deleted, function(event) cost.measure(paved_areas.chunks_deleted, event) end)
 
--- Each tick: look at one group of vehicles and a share of the enemies, then place the waiting prints, theirs
--- included.
+-- Each tick: look at one group of vehicles and a share of the enemies and demolishers, then place the waiting
+-- prints, theirs included.
 local function tick_work(tick)
   vehicles.look(tick)
   enemies.look(tick)
+  demolishers.look()
   budget.run()
 end
 script.on_event(defines.events.on_tick, function(event)

@@ -8,8 +8,8 @@ local dirt_names = {}
 dirt_names.DIRECTIONS = { "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest" }
 
 -- The kinds of marks, each with its own look: the player's footprints, car tyre marks, the tank's tracks,
--- spidertron leg marks and the prints of biters and spitters.
-dirt_names.MARKS = { "player", "tyre", "tank", "spider", "biter" }
+-- spidertron leg marks, the prints of biters and spitters, of Gleba's pentapods, and the demolishers' track.
+dirt_names.MARKS = { "player", "tyre", "tank", "spider", "biter", "pentapod", "demolisher" }
 
 -- Darkness levels of a footprint, 1 the faintest. Levels 1 to SHADES are the fade of a dirty walker's
 -- trail; the WORN levels above them come only from more passes over the same tile.

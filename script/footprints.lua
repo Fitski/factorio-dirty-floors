@@ -2,8 +2,8 @@
 --
 -- Footprints come from dirty feet, point the way the walker went and take the colour of the planet where
 -- the feet got dirty. Busy paths become worn trails: a step on a tile that already holds a print swaps it
--- for a darker one. Players leave footprints, vehicles and enemies their own marks (script/vehicles.lua and
--- script/enemies.lua find their steps).
+-- for a darker one. Players leave footprints, vehicles and enemies their own marks (script/vehicles.lua,
+-- script/enemies.lua and script/demolishers.lua find their steps).
 --
 -- A step and its print happen apart. The step runs in the move event: the dirt counter steps at once, in
 -- walk order, and the print to make is written on the work budget's waiting list with where (surface, x, y)
@@ -119,6 +119,15 @@ local function walk_line(walker, key, mark, surface, x0, y0, x1, y1, reach)
   end
 end
 
+-- The start of the line from tile (x0, y0) to tile (x1, y1), moved up to at most `max` tiles before the end, on
+-- the way it came. A followed thing whose looks come rarely (a long list) or that was teleported walks only the
+-- last part of its line, so a look costs the same and the prints still land where it arrives.
+function footprints.clip(x0, y0, x1, y1, max)
+  local count = math.max(math.abs(x1 - x0), math.abs(y1 - y0))
+  if count <= max then return x0, y0 end
+  return x1 - math.floor((x1 - x0) * max / count + 0.5), y1 - math.floor((y1 - y0) * max / count + 0.5)
+end
+
 -- A player stepped onto a new tile (on_player_changed_position).
 function footprints.player_moved(player)
   if not settings.global[names.setting_player_footprints].value then return end
@@ -154,6 +163,54 @@ function footprints.enemy_moved(unit_number, mark, surface, x0, y0, x1, y1)
   local distance = settings.global[names.setting_footprint_distance].value * reach
   local steps = math.max(math.abs(x1 - x0), math.abs(y1 - y0))
   feet.step("enemy", unit_number, false, distance, planet_colour(surface), feet.DIRT_PER_STEP * reach * steps)
+end
+
+-- A demolisher's track: one tile of the band, at the full shade (the darkest fade level, SHADES; a pass over an
+-- old print darkens it further, as worn trails do), when the tile is a paved floor. The track comes
+-- from a dragged body, not dirty feet, so no dirt counter is kept and it never fades out.
+local function track(mark, surface, x, y, direction, colour)
+  if not paved_floors.is_paved(surface.get_tile(x, y).name) then return end
+  budget.add({
+    kind = PRINT,
+    mark = mark,
+    surface = surface,
+    x = x,
+    y = y,
+    shade = dirt_names.SHADES,
+    colour = colour,
+    direction = direction,
+  })
+end
+
+-- A body `width` tiles wide moved its head from tile (x0, y0) to tile (x1, y1) of `surface`: the track is the band
+-- it swept. The rest of the body follows the head's path, so the head's band is the ground the whole body crosses.
+-- Each tile on the straight line stamps a square `width` tiles wide around it; only the tiles the square of the
+-- tile before did not cover are new, so a diagonal leaves no gaps and no tile gets two prints in one move. All
+-- point the way the line goes, in the colour of the surface's planet. Where no chunk under the band may hold
+-- paved floor, no tile is read.
+function footprints.body_moved(mark, surface, x0, y0, x1, y1, width)
+  local low = -math.floor(width / 2)
+  local high = low + width - 1
+  local min, max = math.min, math.max
+  if not paved_areas.may_hold(surface, min(x0, x1) + low, min(y0, y1) + low, max(x0, x1) + high, max(y0, y1) + high) then
+    return
+  end
+  local dx, dy = x1 - x0, y1 - y0
+  local count = max(math.abs(dx), math.abs(dy))
+  local direction = walkers.step_heading(dx, dy)
+  local colour = planet_colour(surface)
+  local px, py = x0, y0
+  for i = 1, count do
+    local cx = x0 + math.floor(i * dx / count + 0.5)
+    local cy = y0 + math.floor(i * dy / count + 0.5)
+    for x = cx + low, cx + high do
+      local outside_x = x - px < low or x - px > high
+      for y = cy + low, cy + high do
+        if outside_x or y - py < low or y - py > high then track(mark, surface, x, y, direction, colour) end
+      end
+    end
+    px, py = cx, cy
+  end
 end
 
 -- Whether a waiting print can still land: the tile may have changed since the step. The surface may be

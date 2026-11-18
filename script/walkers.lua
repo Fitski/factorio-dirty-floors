@@ -82,22 +82,40 @@ function walkers.vehicle_mark(entity)
 end
 
 -- The enemies that leave prints, by entity type and the mod that created their prototype: the base game's
--- units (its biters and spitters) leave biter prints. Another mod's enemy units leave nothing for now, with no
--- list of mods: the game names each prototype's creator (`prototypes.get_history`, PrototypeHistory).
-local ENEMY_MARKS = { ["unit"] = { ["base"] = "biter" } }
+-- units (its biters and spitters) leave biter prints; Space Age's units and spider-units (Gleba's wrigglers,
+-- stompers and strafers) pentapod prints, and its segmented units (Vulcanus' demolishers) the demolisher track.
+-- Another mod's enemies leave nothing for now, with no list of mods: the game names each prototype's creator
+-- (`prototypes.get_history`, PrototypeHistory).
+local ENEMY_MARKS = {
+  ["unit"] = { ["base"] = "biter", ["space-age"] = "pentapod" },
+  ["spider-unit"] = { ["space-age"] = "pentapod" },
+  ["segmented-unit"] = { ["space-age"] = "demolisher" },
+}
 local enemy_marks = {} -- prototype name -> its mark, or false; read once per name, as prototypes stay fixed
 
--- The prints an enemy leaves ("biter"), or nil when it leaves none. Only walkers on the ground count: the
--- unit's collision mask needs the `player` layer, as the game's default for units has
--- (data/core/lualib/collision-mask-defaults.lua). A flyer or a swimmer from another mod has none.
-function walkers.enemy_mark(entity)
-  local by_creator = ENEMY_MARKS[entity.type]
-  if not by_creator then return nil end
-  local name = entity.name
+-- Whether an enemy touches the ground. A unit or a demolisher by its own collision mask, as the game's defaults
+-- for both have the `player` layer (data/core/lualib/collision-mask-defaults.lua). A spider-unit's body only
+-- takes hits; its legs touch the ground, so it counts when one of its legs has the layer (each leg's prototype is
+-- named in `spider_engine.legs`).
+local function enemy_grounded(prototype)
+  if prototype.type ~= "spider-unit" then return grounded(prototype) end
+  for _, leg in ipairs(prototype.spider_engine.legs) do
+    if grounded(prototypes.entity[leg.leg]) then return true end
+  end
+  return false
+end
+
+-- The prints an enemy leaves ("biter", "pentapod" or "demolisher"), or nil when it leaves none. `enemy` is a
+-- LuaEntity (a unit or spider-unit) or a LuaSegmentedUnit; both name their prototype. A flyer or a swimmer from
+-- another mod has no `player` layer and leaves nothing.
+function walkers.enemy_mark(enemy)
+  local prototype = enemy.prototype
+  local name = prototype.name
   local mark = enemy_marks[name]
   if mark == nil then
-    mark = by_creator[prototypes.get_history(entity.type, name).created] or false
-    if mark and not grounded(entity.prototype) then mark = false end
+    local by_creator = ENEMY_MARKS[prototype.type]
+    mark = by_creator and by_creator[prototypes.get_history(prototype.type, name).created] or false
+    if mark and not enemy_grounded(prototype) then mark = false end
     enemy_marks[name] = mark
   end
   return mark or nil
