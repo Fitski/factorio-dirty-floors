@@ -70,8 +70,8 @@ end
 -- (AirbornePollutantPrototype names): plain pollution's brown to black, and Gleba's spores' green. Another
 -- pollutant leaves no tint.
 dirt_names.TINTS = { "pollution", "spores" }
--- Shades of a tint, 1 the faintest.
-dirt_names.TINT_SHADES = 5
+-- Shades of a tint, 1 the faintest. Sweepbot scrubs every one, so even the faintest is plainly visible.
+dirt_names.TINT_SHADES = 3
 
 local TINT_OF_POLLUTANT = {}
 for _, kind in ipairs(dirt_names.TINTS) do TINT_OF_POLLUTANT[kind] = kind end

@@ -18,15 +18,16 @@ local BLOT_TILES = 3
 local BLOT_SCALE = BLOT_TILES * 32 / BLOT_SIZE
 
 -- Each tint's colour at its faintest and at its darkest shade; the shades between blend the two. Plain pollution
--- goes from brown to near-black, spores from a yellowish green to a dark green.
+-- goes from dark brown to near-black, spores from an olive green to a dark green.
 local COLOURS = {
-  pollution = { faint = { r = 0.3, g = 0.22, b = 0.12 }, dark = { r = 0.08, g = 0.06, b = 0.04 } },
-  spores = { faint = { r = 0.4, g = 0.5, b = 0.15 }, dark = { r = 0.12, g = 0.2, b = 0.04 } },
+  pollution = { faint = { r = 0.19, g = 0.14, b = 0.08 }, dark = { r = 0.08, g = 0.06, b = 0.04 } },
+  spores = { faint = { r = 0.26, g = 0.35, b = 0.095 }, dark = { r = 0.12, g = 0.2, b = 0.04 } },
 }
--- How opaque each shade is, faintest first. Neighbouring blots overlap and stack, so on a fully tinted floor the
--- darkest shade's 0.3 shows about as dark as one layer at 0.6: very dark, never pitch black, and the floor still
--- shows through.
-local OPACITY = { 0.075, 0.125, 0.175, 0.235, 0.3 }
+-- How opaque each shade is, faintest first. Even the faintest is plainly visible, because Sweepbot scrubs every
+-- shade and a scrub of dirt nobody can see looks like a bot cleaning nothing. Neighbouring blots overlap and stack,
+-- so on a fully tinted floor the darkest shade's 0.3 shows about as dark as one layer at 0.6: very dark, never
+-- pitch black, and the floor still shows through.
+local OPACITY = { 0.175, 0.235, 0.3 }
 
 local function blend(a, b, t)
   return a + (b - a) * t
