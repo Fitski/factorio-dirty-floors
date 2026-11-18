@@ -178,6 +178,18 @@ function footprints.place(prints)
   end
 end
 
+-- Floor tiles were mined or changed by a script (on_player_mined_tile, on_robot_mined_tile,
+-- script_raised_set_tiles). A print lies on the map, not on the tile, so a tile that is no longer a paved floor
+-- loses the prints on it: they go with the floor.
+function footprints.tiles_changed(event)
+  local surface = game.surfaces[event.surface_index]
+  if not (surface and surface.valid) then return end
+  for _, tile in ipairs(event.tiles) do
+    local x, y = tile.position.x, tile.position.y
+    if not paved_floors.is_paved(surface.get_tile(x, y).name) then take_prints(surface, x, y) end
+  end
+end
+
 budget.handle(PRINT, footprints.place)
 budget.handle(OLD_PLAYER_PRINT, footprints.place)
 

@@ -48,6 +48,15 @@ script.on_event(defines.events.on_entity_cloned, function(event)
   cost.measure(vehicles.add, event.destination)
 end, vehicle_filters)
 
+-- A mined floor takes its prints with it.
+for _, id in ipairs({
+  defines.events.on_player_mined_tile,
+  defines.events.on_robot_mined_tile,
+  defines.events.script_raised_set_tiles,
+}) do
+  script.on_event(id, function(event) cost.measure(footprints.tiles_changed, event) end)
+end
+
 -- Each tick: look at one group of vehicles, then place the waiting prints, theirs included.
 local function tick_work(tick)
   vehicles.look(tick)
