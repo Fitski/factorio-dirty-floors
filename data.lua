@@ -4,7 +4,9 @@
 local footprints = require("prototypes.footprints")
 local dirt_names = require("shared.dirt-names")
 
--- The player's footprints in every planet's colour.
-for _, colour in ipairs(dirt_names.COLOURS) do
-  data:extend(footprints.prototypes("player", colour))
+-- Every kind of mark (the player's footprints and the vehicles' marks) in every planet's colour.
+for _, kind in ipairs(dirt_names.MARKS) do
+  for _, colour in ipairs(dirt_names.COLOURS) do
+    data:extend(footprints.prototypes(kind, colour))
+  end
 end

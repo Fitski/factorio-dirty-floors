@@ -5,5 +5,6 @@ return {
 
   -- Mod settings (settings.lua), read by the running mod through `settings.global`.
   setting_player_footprints = "dirty-floors-player-footprints",
+  setting_vehicle_marks = "dirty-floors-vehicle-marks",
   setting_footprint_distance = "dirty-floors-footprint-distance",
 }

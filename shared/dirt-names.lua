@@ -7,6 +7,10 @@ local dirt_names = {}
 -- `defines.direction`.
 dirt_names.DIRECTIONS = { "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest" }
 
+-- The kinds of marks, each with its own look: the player's footprints, car tyre marks, the tank's tracks and
+-- spidertron leg marks.
+dirt_names.MARKS = { "player", "tyre", "tank", "spider" }
+
 -- Darkness levels of a footprint, 1 the faintest. Levels 1 to SHADES are the fade of a dirty walker's
 -- trail; the WORN levels above them come only from more passes over the same tile.
 dirt_names.SHADES = 4
@@ -35,12 +39,12 @@ function dirt_names.colour_of_planet(planet_name)
   return PLANET_COLOURS[planet_name] or dirt_names.DEFAULT_COLOUR
 end
 
--- The decorative for one footprint, e.g. "dirty-floors-footprint-player-brown-4-north".
+-- The decorative for one footprint, e.g. "dirty-floors-footprint-player-brown-4-north". `kind` is one of MARKS.
 function dirt_names.name(kind, colour, level, direction)
   return "dirty-floors-footprint-" .. kind .. "-" .. colour .. "-" .. level .. "-" .. direction
 end
 
--- Every footprint of one walker kind, in all colours: name -> its darkness level.
+-- Every footprint of one mark kind, in all colours: name -> its darkness level.
 function dirt_names.levels(kind)
   local levels = {}
   for _, colour in ipairs(dirt_names.COLOURS) do
@@ -51,6 +55,15 @@ function dirt_names.levels(kind)
     end
   end
   return levels
+end
+
+-- Every footprint of every mark kind: name -> its darkness level.
+function dirt_names.all_levels()
+  local all = {}
+  for _, kind in ipairs(dirt_names.MARKS) do
+    for name, level in pairs(dirt_names.levels(kind)) do all[name] = level end
+  end
+  return all
 end
 
 return dirt_names

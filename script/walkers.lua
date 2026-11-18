@@ -1,5 +1,5 @@
 -- Which things in the game leave footprints, and which way they go.
--- For now: players. Vehicles and enemies come later.
+-- Players and vehicles. Enemies come later.
 
 local dirt_names = require("shared.dirt-names")
 
@@ -8,7 +8,7 @@ local walkers = {}
 -- The body a player walks with, or nil when this player leaves no footprints now:
 -- - not walking a character: the editor, god mode, remote view (the map) or waiting to respawn
 --   (`LuaPlayer.controller_type`, defines.controllers);
--- - sitting in a vehicle: the vehicle leaves its own marks (comes later);
+-- - sitting in a vehicle: the vehicle leaves its own marks (walkers.vehicle_mark);
 -- - flying: only walkers touching the ground leave prints. A flying character (mech armor) switches to its
 --   prototype's `flying_collision_mask`, which has no `player` layer (`character/flying`,
 --   data/core/lualib/collision-mask-defaults.lua), while `prototype.collision_mask` stays the walking one,
@@ -43,6 +43,43 @@ function walkers.heading(player, body)
   local state = player.walking_state
   local direction = (state and state.walking) and state.direction or body.direction
   return TO_EIGHT[direction] or "north"
+end
+
+-- The way a step went, from tile (0, 0) to tile (dx, dy), as one of dirt_names.DIRECTIONS. The map's y grows
+-- southward. A vehicle's marks point the way it moved, so a car driving backward leaves marks pointing back.
+function walkers.step_heading(dx, dy)
+  local turn = math.atan2(dx, -dy) / (2 * math.pi) -- 0 north, 0.25 east, clockwise
+  local sector = math.floor(turn * 8 + 0.5) % 8
+  return dirt_names.DIRECTIONS[sector + 1]
+end
+
+-- The entity types whose vehicles leave marks, and the mark each leaves. Any mod's vehicle of these types
+-- counts, with no list of mods: a car-like vehicle leaves tyre marks, a spidertron-like one leg marks.
+-- Rolling stock (locomotives and wagons) runs on rails and is not listed, so trains leave nothing.
+walkers.VEHICLE_TYPES = { "car", "spider-vehicle" }
+local MARK_OF_TYPE = { ["car"] = "tyre", ["spider-vehicle"] = "spider" }
+
+-- Whether a prototype's collision mask has the `player` layer: the sign of something that touches the ground.
+local function grounded(prototype)
+  return prototype.collision_mask.layers["player"] == true
+end
+
+-- The marks a vehicle leaves ("tyre", "tank" or "spider"), or nil when it leaves none. The tank is a `car`
+-- too, so its name picks its tracks. A car counts when its own collision mask has the `player` layer. A
+-- spidertron's body only takes hits (`spider-vehicle` in data/core/lualib/collision-mask-defaults.lua); its
+-- legs touch the ground, so it counts when one of its legs has the layer. A modded vehicle that flies
+-- (no `player` layer) leaves nothing.
+function walkers.vehicle_mark(entity)
+  local mark = MARK_OF_TYPE[entity.type]
+  if not mark then return nil end
+  if mark == "tyre" then
+    if not grounded(entity.prototype) then return nil end
+    return entity.name == "tank" and "tank" or "tyre"
+  end
+  for _, leg in ipairs(entity.get_spider_legs()) do
+    if grounded(leg.prototype) then return mark end
+  end
+  return nil
 end
 
 return walkers

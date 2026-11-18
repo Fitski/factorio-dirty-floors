@@ -2,7 +2,7 @@
 --
 -- Footprints come from dirty feet, point the way the walker went and take the colour of the planet where
 -- the feet got dirty. Busy paths become worn trails: a step on a tile that already holds a print swaps it
--- for a darker one. For now: players.
+-- for a darker one. Players leave footprints, vehicles their own marks (script/vehicles.lua finds their steps).
 --
 -- A step and its print happen apart. The step runs in the move event: the dirt counter steps at once, in
 -- walk order, and the print to make is written on the work budget's waiting list with where (surface, x, y)
@@ -18,8 +18,12 @@ local budget = require("script.budget")
 
 local footprints = {}
 
-local PLAYER_PRINT = "player-footprint" -- the work budget's job kind
-local PLAYER_PRINT_LEVELS = dirt_names.levels("player") -- every player print name -> its darkness level
+-- The work budget's job kind for every print, so prints of players and vehicles go in one batch. A job
+-- carries its kind of mark in `mark`. Jobs waiting from a save made before vehicles have the old kind
+-- "player-footprint" and no mark: player prints, placed by the same handler.
+local PRINT = "footprint"
+local OLD_PLAYER_PRINT = "player-footprint"
+local PRINT_LEVELS = dirt_names.all_levels() -- every print name, of every kind of mark -> its darkness level
 
 -- A building, belt, rail or other `object`-layer entity overlaps the tile: a print would be hidden under
 -- it, where Sweepbot cannot reach. The area sits a little inside the tile, so a neighbour whose box only
@@ -32,14 +36,14 @@ local function covered(surface, x, y)
   }) > 0
 end
 
--- Removes the player prints already on the tile and returns the darkest one's level, or nil when there
+-- Removes the prints already on the tile, of any kind, and returns the darkest one's level, or nil when there
 -- were none. The tile is searched without a name filter and the names looked up here, so the call does not
 -- carry the list of every print name.
 local function take_prints(surface, x, y)
   local darkest
   for _, found in ipairs(surface.find_decoratives_filtered({ position = { x = x, y = y } })) do
     local name = found.decorative.name
-    local level = PLAYER_PRINT_LEVELS[name]
+    local level = PRINT_LEVELS[name]
     if level then
       surface.destroy_decoratives({ position = { x = x, y = y }, name = name })
       darkest = math.max(darkest or 0, level)
@@ -60,30 +64,56 @@ local function planet_colour(surface)
   return dirt_names.colour_of_planet(planet and planet.name)
 end
 
--- A player stepped onto a new tile (on_player_changed_position).
-function footprints.player_moved(player)
-  if not settings.global[names.setting_player_footprints].value then return end
-  local body = walkers.player_body(player)
-  if not body then return end
+-- Whether a walker can stand on a tile: water, lava and oil ocean have the `player` layer in their collision
+-- mask, so no feet or wheels touch them. A spidertron's body passes over them while its legs step around, so
+-- its middle may be above such a tile. Read once per tile name.
+local standable = {}
+local function can_stand(tile_name)
+  local known = standable[tile_name]
+  if known == nil then
+    known = not prototypes.tile[tile_name].collision_mask.layers["player"]
+    standable[tile_name] = known
+  end
+  return known
+end
 
-  local surface = body.surface
-  local x, y = math.floor(body.position.x), math.floor(body.position.y)
-  local paved = paved_floors.is_paved(surface.get_tile(x, y).name)
+-- One step of a walker onto tile (x, y): its dirt counter steps, and the print it leaves, if any, waits on the
+-- work budget. `walker` and `key` name the walker's dirt counter (dirty-feet.lua); `mark` is the kind of
+-- print (dirt_names.MARKS); `direction` the way the print points. A tile no walker can stand on is no step.
+local function step(walker, key, mark, surface, x, y, direction)
+  local tile_name = surface.get_tile(x, y).name
+  local paved = paved_floors.is_paved(tile_name)
+  if not paved and not can_stand(tile_name) then return end
   local distance = settings.global[names.setting_footprint_distance].value
 
   -- The feet touch the floor whether or not the print can land, so the step always counts.
-  local shade, colour = feet.step("player", player.index, paved, distance, not paved and planet_colour(surface) or nil)
+  local shade, colour = feet.step(walker, key, paved, distance, not paved and planet_colour(surface) or nil)
   if not shade then return end
 
   budget.add({
-    kind = PLAYER_PRINT,
+    kind = PRINT,
+    mark = mark,
     surface = surface,
     x = x,
     y = y,
     shade = shade,
     colour = colour,
-    direction = walkers.heading(player, body),
+    direction = direction,
   })
+end
+
+-- A player stepped onto a new tile (on_player_changed_position).
+function footprints.player_moved(player)
+  if not settings.global[names.setting_player_footprints].value then return end
+  local body = walkers.player_body(player)
+  if not body then return end
+  local x, y = math.floor(body.position.x), math.floor(body.position.y)
+  step("player", player.index, "player", body.surface, x, y, walkers.heading(player, body))
+end
+
+-- A vehicle stepped onto tile (x, y) of `surface`. Its dirt counter is keyed by its unit_number.
+function footprints.vehicle_stepped(unit_number, mark, surface, x, y, direction)
+  step("vehicle", unit_number, mark, surface, x, y, direction)
 end
 
 -- Whether a waiting print can still land: the tile may have changed since the step. The surface may be
@@ -94,7 +124,7 @@ local function can_land(surface, x, y)
     and not covered(surface, x, y)
 end
 
--- Places a batch of waiting player prints, oldest first, with one create_decoratives call per surface.
+-- Places a batch of waiting prints, oldest first, with one create_decoratives call per surface.
 -- A print already on the tile is destroyed and its darker successor placed: create_decoratives would keep
 -- both, or merge one of the same name into a higher amount ("merge decoratives of the same type that
 -- already exist", LuaSurface, doc-html). A tile stepped on twice in one batch darkens in the batch, as the
@@ -121,8 +151,10 @@ function footprints.place(prints)
         end
         group.prints[#group.prints + 1] = entry
       end
-      -- The newest walker sets the colour and the way the print points. A print waiting from a save made
-      -- before colours has none: it takes the default.
+      -- The newest walker sets the kind of mark, the colour and the way the print points: a car over a
+      -- footprint leaves a darker tyre mark. A print waiting from a save made before colours has none: it
+      -- takes the default.
+      entry.mark = p.mark or "player"
       entry.colour = p.colour or dirt_names.DEFAULT_COLOUR
       entry.direction = p.direction
     end
@@ -131,7 +163,7 @@ function footprints.place(prints)
     local decoratives = {}
     for i, entry in ipairs(group.prints) do
       decoratives[i] = {
-        name = dirt_names.name("player", entry.colour, entry.level, entry.direction),
+        name = dirt_names.name(entry.mark, entry.colour, entry.level, entry.direction),
         position = { x = entry.x, y = entry.y },
         amount = 1,
       }
@@ -140,6 +172,7 @@ function footprints.place(prints)
   end
 end
 
-budget.handle(PLAYER_PRINT, footprints.place)
+budget.handle(PRINT, footprints.place)
+budget.handle(OLD_PLAYER_PRINT, footprints.place)
 
 return footprints

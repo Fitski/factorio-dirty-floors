@@ -11,7 +11,14 @@ data:extend({
     order = "a-a",
   },
   {
-    -- How many paved tiles a walker with the dirtiest feet leaves footprints on. 16 by
+    type = "bool-setting",
+    name = names.setting_vehicle_marks,
+    setting_type = "runtime-global",
+    default_value = true,
+    order = "a-b",
+  },
+  {
+    -- How many paved tiles a walker (a player or a vehicle) with the dirtiest feet leaves footprints on. 16 by
     -- default, set in play tests.
     type = "int-setting",
     name = names.setting_footprint_distance,
