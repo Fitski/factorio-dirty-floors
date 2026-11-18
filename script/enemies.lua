@@ -125,6 +125,21 @@ local function look_at(entry, tick, on)
   return true
 end
 
+-- Reads every followed enemy's mark again (on_configuration_changed): a mod added, removed or updated may change
+-- what prints an enemy leaves, or whether it leaves any (a mod that makes biters fly). One that leaves none, or is
+-- gone, leaves the list.
+function enemies.refresh()
+  followed.remove_if(state(), function(entry)
+    local mark = entry.entity.valid and walkers.enemy_mark(entry.entity)
+    if mark then
+      entry.mark = mark
+      return false
+    end
+    gone(entry)
+    return true
+  end)
+end
+
 -- One tick's looks (on_tick). With the setting off, each enemy looked at leaves the list instead.
 function enemies.look(tick)
   local s = state()

@@ -136,6 +136,15 @@ local function gone(entry)
   heads[entry.unit_number] = nil
 end
 
+-- Reads every demolisher again (on_configuration_changed): a mod added, removed or updated may change its body or
+-- whether it leaves a track. The list is made anew by a search, as for a save the mod is added to, so a demolisher
+-- that leaves a track only now joins it too.
+function demolishers.refresh()
+  storage.demolishers = nil
+  for unit_number in pairs(heads) do heads[unit_number] = nil end
+  state()
+end
+
 -- One tick's looks (on_tick).
 function demolishers.look()
   local s = state()

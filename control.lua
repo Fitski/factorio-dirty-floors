@@ -26,8 +26,18 @@ local function init()
   tint.init()
 end
 script.on_init(init)
--- A change in the mod list may change the paved floor list too: chunks are counted again.
+-- A mod added, removed or updated (this one included) may change the paved floor list, so chunks are counted
+-- again, and what marks a vehicle or enemy leaves, so those are read again. Dirt still waiting from an older
+-- version of this mod is fitted to the decoratives this one has when it is placed (footprints.place, tint.place).
+-- No on_load: the mod keeps no metatables, registers every event unconditionally, and keeps no local copies of
+-- `storage`.
+-- The refreshes come before init(), so a list that is missing is searched for once; the dirt counters come
+-- first, as a refresh forgets the dirt of what leaves its list.
 script.on_configuration_changed(function()
+  feet.init()
+  vehicles.refresh()
+  enemies.refresh()
+  demolishers.refresh()
   init()
   paved_areas.reset()
   tint.recount()

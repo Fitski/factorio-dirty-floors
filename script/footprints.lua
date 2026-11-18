@@ -39,6 +39,22 @@ local function covered(surface, x, y)
   }) > 0
 end
 
+-- Fits a waiting print to the decoratives this version of the mod has, so that placing it cannot fail. A print
+-- written down by an older version, still waiting in a save, may name a level, colour or mark that is gone: its
+-- level falls back to the darkest there is, its colour to the default, and a print whose mark or direction is
+-- gone, or that has no shade, is not placed (returns false). A print from a save made before colours or before
+-- vehicles has no colour or mark: it takes the default colour and the player's footprint.
+local function mend(p)
+  if type(p.direction) ~= "string" or type(p.shade) ~= "number" then return false end
+  p.mark = p.mark or "player"
+  if not (p.colour and PRINT_LEVELS[dirt_names.name(p.mark, p.colour, 1, p.direction)]) then
+    p.colour = dirt_names.DEFAULT_COLOUR
+  end
+  if not PRINT_LEVELS[dirt_names.name(p.mark, p.colour, 1, p.direction)] then return false end
+  p.shade = math.min(p.shade, dirt_names.LEVELS)
+  return true
+end
+
 -- Removes the prints already on the tile, of any kind, and returns the darkest one's level, or nil when there
 -- were none. The tile is searched without a name filter and the names looked up here, so the call does not
 -- carry the list of every print name.
@@ -238,7 +254,7 @@ function footprints.place(prints)
   local by_surface = {} -- surface index -> { surface = LuaSurface, prints = { tile entry, ... } }
   local placing = {} -- "surface,x,y" -> tile entry: the print this batch puts on the tile
   for _, p in ipairs(prints) do
-    if footprints.can_land(p.surface, p.x, p.y) then
+    if mend(p) and footprints.can_land(p.surface, p.x, p.y) then
       local index = p.surface.index
       local tile = index .. "," .. p.x .. "," .. p.y
       local entry = placing[tile]
@@ -257,10 +273,9 @@ function footprints.place(prints)
         group.prints[#group.prints + 1] = entry
       end
       -- The newest walker sets the kind of mark, the colour and the way the print points: a car over a
-      -- footprint leaves a darker tyre mark. A print waiting from a save made before colours has none: it
-      -- takes the default.
-      entry.mark = p.mark or "player"
-      entry.colour = p.colour or dirt_names.DEFAULT_COLOUR
+      -- footprint leaves a darker tyre mark.
+      entry.mark = p.mark
+      entry.colour = p.colour
       entry.direction = p.direction
     end
   end

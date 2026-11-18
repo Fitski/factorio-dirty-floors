@@ -39,10 +39,10 @@ local function tile_of(entity)
   return math.floor(position.x), math.floor(position.y)
 end
 
--- Writes a vehicle into the list when it leaves marks.
+-- Writes a vehicle into the list when it leaves marks; returns whether it does.
 local function put(groups, entity)
   local mark = walkers.vehicle_mark(entity)
-  if not mark then return end
+  if not mark then return false end
   local x, y = tile_of(entity)
   groups[group_of(entity.unit_number)][entity.unit_number] = {
     entity = entity,
@@ -51,6 +51,7 @@ local function put(groups, entity)
     x = x,
     y = y,
   }
+  return true
 end
 
 -- The list, made when missing or when LOOK_EVERY changed since it was made (the groups no longer match): every
@@ -65,11 +66,11 @@ local function groups()
   local listed = {}
   for _, surface in pairs(game.surfaces) do
     for _, entity in pairs(surface.find_entities_filtered({ type = walkers.VEHICLE_TYPES })) do
-      put(list, entity)
-      listed[entity.unit_number] = true
+      if put(list, entity) then listed[entity.unit_number] = true end
     end
   end
-  -- A vehicle gone since the old list was last looked at would keep its dirt for good: drop it.
+  -- A vehicle gone since the old list was last looked at, or one that no longer leaves marks, would keep its dirt
+  -- for good: drop it.
   local dirty = storage.dirty_feet and storage.dirty_feet.vehicle
   for unit_number in pairs(dirty or {}) do
     if not listed[unit_number] then dirty[unit_number] = nil end
@@ -79,6 +80,14 @@ end
 
 -- Makes the list. Called on a new save and when the mod is added to an old one.
 function vehicles.init()
+  groups()
+end
+
+-- Reads every vehicle's marks again (on_configuration_changed): a mod added, removed or updated may change what
+-- marks a vehicle leaves, or whether it leaves any. The list is made anew by a search, as for a save the mod is
+-- added to.
+function vehicles.refresh()
+  storage.vehicles = nil
   groups()
 end
 

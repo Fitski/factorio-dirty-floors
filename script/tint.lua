@@ -213,7 +213,12 @@ function tint.place(jobs)
   local placing = {} -- "surface,x,y" -> tile entry: the tint this batch puts on the tile
   for _, job in ipairs(jobs) do
     local surface, x, y = job.surface, job.x, job.y
-    if footprints.can_land(surface, x, y) then
+    -- A darkening written down by an older version, still waiting in a save, may name a tint or shade that is
+    -- gone: a shade above the darkest there is stops at the darkest, and a tint that is gone, or a darkening with no
+    -- shade, is not placed.
+    local known = type(job.shade) == "number" and TINT_LEVELS[dirt_names.tint_name(tostring(job.tint), 1)]
+    if known then job.shade = math.min(job.shade, SHADES) end
+    if known and footprints.can_land(surface, x, y) then
       local key = tile_key(surface.index, x, y)
       local entry = placing[key]
       if entry then
