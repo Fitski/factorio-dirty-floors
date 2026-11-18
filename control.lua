@@ -8,6 +8,7 @@ local vehicles = require("script.vehicles")
 local enemies = require("script.enemies")
 local demolishers = require("script.demolishers")
 local paved_areas = require("script.paved-areas")
+local tint = require("script.tint")
 local walkers = require("script.walkers")
 local cost = require("script.cost-check")
 
@@ -22,12 +23,14 @@ local function init()
   enemies.init()
   demolishers.init()
   paved_areas.init()
+  tint.init()
 end
 script.on_init(init)
 -- A change in the mod list may change the paved floor list too: chunks are counted again.
 script.on_configuration_changed(function()
   init()
   paved_areas.reset()
+  tint.recount()
 end)
 
 -- Every handler runs through cost.measure, so the cost check times all the mod's work.
@@ -72,8 +75,8 @@ script.on_event(defines.events.on_segmented_unit_created, function(event)
   cost.measure(demolishers.created, event)
 end)
 
--- A mined floor takes its prints with it, and so does a tile placed over it that is not a paved floor. A paved
--- floor placed marks its chunk as one that holds paved floor.
+-- A mined floor takes its prints and tint with it, and so does a tile placed over it that is not a paved floor. A
+-- paved floor placed marks its chunk as one that holds paved floor, and adds it to the chunks the tint visits.
 for _, id in ipairs({ defines.events.on_player_mined_tile, defines.events.on_robot_mined_tile }) do
   script.on_event(id, function(event) cost.measure(footprints.floor_mined, event) end)
 end
@@ -87,20 +90,32 @@ for _, id in ipairs({
     cost.measure(function()
       footprints.tiles_placed(event)
       paved_areas.tiles_placed(event)
+      tint.tiles_placed(event)
     end)
   end)
 end
 for _, id in ipairs({ defines.events.on_surface_deleted, defines.events.on_surface_cleared }) do
-  script.on_event(id, function(event) cost.measure(paved_areas.surface_gone, event) end)
+  script.on_event(id, function(event)
+    cost.measure(function()
+      paved_areas.surface_gone(event)
+      tint.surface_gone(event)
+    end)
+  end)
 end
-script.on_event(defines.events.on_chunk_deleted, function(event) cost.measure(paved_areas.chunks_deleted, event) end)
+script.on_event(defines.events.on_chunk_deleted, function(event)
+  cost.measure(function()
+    paved_areas.chunks_deleted(event)
+    tint.chunks_deleted(event)
+  end)
+end)
 
--- Each tick: look at one group of vehicles and a share of the enemies and demolishers, then place the waiting
--- prints, theirs included.
+-- Each tick: look at one group of vehicles and a share of the enemies, demolishers and polluted chunks, then place
+-- the waiting prints and tint, theirs included.
 local function tick_work(tick)
   vehicles.look(tick)
   enemies.look(tick)
   demolishers.look()
+  tint.look(tick)
   budget.run()
 end
 script.on_event(defines.events.on_tick, function(event)

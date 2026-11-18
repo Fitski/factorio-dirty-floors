@@ -26,6 +26,7 @@ local footprints = {}
 local PRINT = "footprint"
 local OLD_PLAYER_PRINT = "player-footprint"
 local PRINT_LEVELS = dirt_names.all_levels() -- every print name, of every kind of mark -> its darkness level
+local TINT_LEVELS = dirt_names.tint_levels() -- every pollution tint name -> its shade
 
 -- A building, belt, rail or other `object`-layer entity overlaps the tile: a print would be hidden under
 -- it, where Sweepbot cannot reach. The area sits a little inside the tile, so a neighbour whose box only
@@ -220,9 +221,9 @@ function footprints.body_moved(mark, surface, x0, y0, x1, y1, width)
   end
 end
 
--- Whether a waiting print can still land: the tile may have changed since the step. The surface may be
--- gone, the floor mined, or a building placed on it.
-local function can_land(surface, x, y)
+-- Whether waiting dirt (a print, a tint) can still land on tile (x, y): the tile may have changed since the dirt
+-- was written down. The surface may be gone, the floor mined, or a building placed on it.
+function footprints.can_land(surface, x, y)
   return surface.valid
     and paved_floors.is_paved(surface.get_tile(x, y).name)
     and not covered(surface, x, y)
@@ -237,7 +238,7 @@ function footprints.place(prints)
   local by_surface = {} -- surface index -> { surface = LuaSurface, prints = { tile entry, ... } }
   local placing = {} -- "surface,x,y" -> tile entry: the print this batch puts on the tile
   for _, p in ipairs(prints) do
-    if can_land(p.surface, p.x, p.y) then
+    if footprints.can_land(p.surface, p.x, p.y) then
       local index = p.surface.index
       local tile = index .. "," .. p.x .. "," .. p.y
       local entry = placing[tile]
@@ -276,29 +277,38 @@ function footprints.place(prints)
   end
 end
 
--- A print lies on the map, not on the tile, so the mod removes it when its floor goes.
+-- Dirt (prints and the pollution tint) lies on the map, not on the tile, so the mod removes it when its floor goes.
+local function take_dirt(surface, x, y)
+  for _, found in ipairs(surface.find_decoratives_filtered({ position = { x = x, y = y } })) do
+    local name = found.decorative.name
+    if PRINT_LEVELS[name] or TINT_LEVELS[name] then
+      surface.destroy_decoratives({ position = { x = x, y = y }, name = name })
+    end
+  end
+end
+
 local function event_surface(event)
   local surface = game.surfaces[event.surface_index]
   if surface and surface.valid then return surface end
 end
 
--- Floor tiles were mined (on_player_mined_tile, on_robot_mined_tile): the prints go with the mined floor,
--- whatever tile it uncovers.
+-- Floor tiles were mined (on_player_mined_tile, on_robot_mined_tile): the prints and the tint go with the mined
+-- floor, whatever tile it uncovers.
 function footprints.floor_mined(event)
   local surface = event_surface(event)
   if not surface then return end
-  for _, tile in ipairs(event.tiles) do take_prints(surface, tile.position.x, tile.position.y) end
+  for _, tile in ipairs(event.tiles) do take_dirt(surface, tile.position.x, tile.position.y) end
 end
 
 -- Tiles were placed by a builder (on_player_built_tile, on_robot_built_tile, on_space_platform_built_tile:
 -- one new tile, event.tile, for all positions) or by a script (script_raised_set_tiles: each Tile names its
--- own). A tile that is not a paved floor takes the prints under it away; a paved floor keeps them.
+-- own). A tile that is not a paved floor takes the prints and the tint under it away; a paved floor keeps them.
 function footprints.tiles_placed(event)
   local surface = event_surface(event)
   if not surface then return end
   local built = event.tile and event.tile.name
   for _, tile in ipairs(event.tiles) do
-    if not paved_floors.is_paved(built or tile.name) then take_prints(surface, tile.position.x, tile.position.y) end
+    if not paved_floors.is_paved(built or tile.name) then take_dirt(surface, tile.position.x, tile.position.y) end
   end
 end
 

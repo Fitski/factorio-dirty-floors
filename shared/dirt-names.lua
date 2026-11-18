@@ -66,4 +66,33 @@ function dirt_names.all_levels()
   return all
 end
 
+-- The tints heavy pollution leaves on paved floor, named after the pollutant that makes them
+-- (AirbornePollutantPrototype names): plain pollution's brown to black, and Gleba's spores' green. Another
+-- pollutant leaves no tint.
+dirt_names.TINTS = { "pollution", "spores" }
+-- Shades of a tint, 1 the faintest.
+dirt_names.TINT_SHADES = 5
+
+local TINT_OF_POLLUTANT = {}
+for _, kind in ipairs(dirt_names.TINTS) do TINT_OF_POLLUTANT[kind] = kind end
+
+-- The tint a pollutant leaves, by the pollutant's name, or nil when it leaves none.
+function dirt_names.tint_of_pollutant(pollutant_name)
+  return TINT_OF_POLLUTANT[pollutant_name]
+end
+
+-- The decorative for one shade of a tint, e.g. "dirty-floors-tint-pollution-3".
+function dirt_names.tint_name(kind, shade)
+  return "dirty-floors-tint-" .. kind .. "-" .. shade
+end
+
+-- Every tint decorative: name -> its shade.
+function dirt_names.tint_levels()
+  local all = {}
+  for _, kind in ipairs(dirt_names.TINTS) do
+    for shade = 1, dirt_names.TINT_SHADES do all[dirt_names.tint_name(kind, shade)] = shade end
+  end
+  return all
+end
+
 return dirt_names

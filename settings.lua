@@ -35,4 +35,14 @@ data:extend({
     maximum_value = 32,
     order = "b-a",
   },
+  {
+    -- How fast heavy pollution tints paved floor, in percent; 0 turns the tint off.
+    type = "int-setting",
+    name = names.setting_tint_speed,
+    setting_type = "runtime-global",
+    default_value = 100,
+    minimum_value = 0,
+    maximum_value = 1000,
+    order = "b-b",
+  },
 })

@@ -8,4 +8,5 @@ return {
   setting_vehicle_marks = "dirty-floors-vehicle-marks",
   setting_enemy_prints = "dirty-floors-enemy-prints",
   setting_footprint_distance = "dirty-floors-footprint-distance",
+  setting_tint_speed = "dirty-floors-tint-speed",
 }
