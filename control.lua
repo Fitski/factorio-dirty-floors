@@ -48,13 +48,17 @@ script.on_event(defines.events.on_entity_cloned, function(event)
   cost.measure(vehicles.add, event.destination)
 end, vehicle_filters)
 
--- A mined floor takes its prints with it.
+-- A mined floor takes its prints with it, and so does a tile placed over it that is not a paved floor.
+for _, id in ipairs({ defines.events.on_player_mined_tile, defines.events.on_robot_mined_tile }) do
+  script.on_event(id, function(event) cost.measure(footprints.floor_mined, event) end)
+end
 for _, id in ipairs({
-  defines.events.on_player_mined_tile,
-  defines.events.on_robot_mined_tile,
+  defines.events.on_player_built_tile,
+  defines.events.on_robot_built_tile,
+  defines.events.on_space_platform_built_tile,
   defines.events.script_raised_set_tiles,
 }) do
-  script.on_event(id, function(event) cost.measure(footprints.tiles_changed, event) end)
+  script.on_event(id, function(event) cost.measure(footprints.tiles_placed, event) end)
 end
 
 -- Each tick: look at one group of vehicles, then place the waiting prints, theirs included.

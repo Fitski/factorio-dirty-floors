@@ -178,15 +178,29 @@ function footprints.place(prints)
   end
 end
 
--- Floor tiles were mined or changed by a script (on_player_mined_tile, on_robot_mined_tile,
--- script_raised_set_tiles). A print lies on the map, not on the tile, so a tile that is no longer a paved floor
--- loses the prints on it: they go with the floor.
-function footprints.tiles_changed(event)
+-- A print lies on the map, not on the tile, so the mod removes it when its floor goes.
+local function event_surface(event)
   local surface = game.surfaces[event.surface_index]
-  if not (surface and surface.valid) then return end
+  if surface and surface.valid then return surface end
+end
+
+-- Floor tiles were mined (on_player_mined_tile, on_robot_mined_tile): the prints go with the mined floor,
+-- whatever tile it uncovers.
+function footprints.floor_mined(event)
+  local surface = event_surface(event)
+  if not surface then return end
+  for _, tile in ipairs(event.tiles) do take_prints(surface, tile.position.x, tile.position.y) end
+end
+
+-- Tiles were placed by a builder (on_player_built_tile, on_robot_built_tile, on_space_platform_built_tile:
+-- one new tile, event.tile, for all positions) or by a script (script_raised_set_tiles: each Tile names its
+-- own). A tile that is not a paved floor takes the prints under it away; a paved floor keeps them.
+function footprints.tiles_placed(event)
+  local surface = event_surface(event)
+  if not surface then return end
+  local built = event.tile and event.tile.name
   for _, tile in ipairs(event.tiles) do
-    local x, y = tile.position.x, tile.position.y
-    if not paved_floors.is_paved(surface.get_tile(x, y).name) then take_prints(surface, x, y) end
+    if not paved_floors.is_paved(built or tile.name) then take_prints(surface, tile.position.x, tile.position.y) end
   end
 end
 
