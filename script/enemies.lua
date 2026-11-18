@@ -3,7 +3,8 @@
 -- The game raises no event when a unit moves, and a map may hold thousands of biters that never come near a
 -- floor, so searching the map for them would cost too much. The mod follows only the enemies that set out:
 -- an attack or an expansion party is a unit group, and the game raises on_unit_added_to_group for each unit
--- that joins one. That unit joins the mod's list. It leaves the list when it dies, or when it has stood on one
+-- that joins one. That unit joins the mod's list. A spider-unit (a stomper or strafer) joins without that event,
+-- so it joins the list when its group finishes gathering and sets off. An enemy leaves the list when it dies, or when it has stood on one
 -- tile for IDLE_TICKS outside any group with nothing to attack (its attack is over).
 --
 -- The list is looked at on a rhythm (script/followed.lua), like the vehicles: each enemy every LOOK_EVERY
@@ -47,7 +48,7 @@ local function state()
 end
 
 -- Creates the list. Called on a new save and when the mod is added to an old one. Enemies already on their way
--- when the mod is added join with the next group they join.
+-- when the mod is added join with the next group they join (a spider-unit: when that group sets off).
 function enemies.init()
   state()
 end
@@ -56,6 +57,19 @@ end
 -- setting off nobody joins, so the setting off costs nothing.
 function enemies.unit_added(event)
   enemies.add(event.unit, event.tick)
+end
+
+-- A unit group finished gathering and sets off (on_unit_group_finished_gathering): all its members join the list.
+-- The game fires on_unit_added_to_group for units only, so this is how a party's spider-units (Gleba's stompers
+-- and strafers) are found; the units are skipped, as their own event already brought them. A spider-unit that joins
+-- a party already on its way is not found. With the setting off the members are not read.
+function enemies.group_gathered(event)
+  if not settings.global[names.setting_enemy_prints].value then return end
+  local group = event.group
+  if not (group and group.valid) then return end
+  for _, member in pairs(group.members) do
+    if member.type ~= "unit" then enemies.add(member, event.tick) end
+  end
 end
 
 -- Puts one enemy on the list, at `tick`.

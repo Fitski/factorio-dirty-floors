@@ -62,6 +62,10 @@ end, vehicle_filters)
 script.on_event(defines.events.on_unit_added_to_group, function(event)
   cost.measure(enemies.unit_added, event)
 end)
+-- A party's spider-units join no such event: they join the list when their group sets off.
+script.on_event(defines.events.on_unit_group_finished_gathering, function(event)
+  cost.measure(enemies.group_gathered, event)
+end)
 
 -- Every demolisher is followed from when it is created: by the map generator, a script or a clone.
 script.on_event(defines.events.on_segmented_unit_created, function(event)
