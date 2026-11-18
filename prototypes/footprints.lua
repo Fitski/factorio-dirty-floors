@@ -31,7 +31,7 @@ local TINTS = {
 -- rest goes to black). The fade shades only grow more opaque; the worn levels darken the full print. The
 -- game blends with premultiplied alpha, so the colour is multiplied by the opacity too.
 -- Arrow size per kind of mark (dirt_names.MARKS), so the kinds tell apart in game.
-local SCALE = { player = 0.3, tyre = 0.45, tank = 0.6, spider = 0.2 }
+local SCALE = { player = 0.3, tyre = 0.45, tank = 0.6, spider = 0.2, biter = 0.38 }
 local OPACITY = { 0.3, 0.5, 0.75, 1, 1, 1, 1, 1 }
 local BRIGHTNESS = { 1, 1, 1, 1, 0.8, 0.62, 0.46, 0.32 }
 

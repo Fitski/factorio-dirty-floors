@@ -89,18 +89,10 @@ function vehicles.add(entity)
 end
 
 -- The steps of a vehicle that went from tile (x0, y0) to tile (x1, y1) since the last look: every tile on the
--- straight line, the new tile last. All point the way the line goes.
+-- straight line (footprints.vehicle_moved), unless the jump is a teleport.
 local function fill(seen, surface, x0, y0, x1, y1)
-  local dx, dy = x1 - x0, y1 - y0
-  local count = math.max(math.abs(dx), math.abs(dy))
-  if count > vehicles.MAX_FILL then return end
-  local direction = walkers.step_heading(dx, dy)
-  local unit_number = seen.entity.unit_number
-  for i = 1, count do
-    local x = x0 + math.floor(i * dx / count + 0.5)
-    local y = y0 + math.floor(i * dy / count + 0.5)
-    footprints.vehicle_stepped(unit_number, seen.mark, surface, x, y, direction)
-  end
+  if math.max(math.abs(x1 - x0), math.abs(y1 - y0)) > vehicles.MAX_FILL then return end
+  footprints.vehicle_moved(seen.entity.unit_number, seen.mark, surface, x0, y0, x1, y1)
 end
 
 -- One tick's look at one group of vehicles (on_tick).

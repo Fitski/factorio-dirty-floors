@@ -2,7 +2,8 @@
 --
 -- Footprints come from dirty feet, point the way the walker went and take the colour of the planet where
 -- the feet got dirty. Busy paths become worn trails: a step on a tile that already holds a print swaps it
--- for a darker one. Players leave footprints, vehicles their own marks (script/vehicles.lua finds their steps).
+-- for a darker one. Players leave footprints, vehicles and enemies their own marks (script/vehicles.lua and
+-- script/enemies.lua find their steps).
 --
 -- A step and its print happen apart. The step runs in the move event: the dirt counter steps at once, in
 -- walk order, and the print to make is written on the work budget's waiting list with where (surface, x, y)
@@ -12,6 +13,7 @@
 local names = require("shared.names")
 local dirt_names = require("shared.dirt-names")
 local paved_floors = require("script.paved-floors")
+local paved_areas = require("script.paved-areas")
 local feet = require("script.dirty-feet")
 local walkers = require("script.walkers")
 local budget = require("script.budget")
@@ -104,6 +106,19 @@ local function step(walker, key, mark, surface, x, y, direction, reach)
   })
 end
 
+-- The steps of a walker that went from tile (x0, y0) to tile (x1, y1) between two looks: every tile on the
+-- straight line, the new tile last, each its own step, all pointing the way the line goes.
+local function walk_line(walker, key, mark, surface, x0, y0, x1, y1, reach)
+  local dx, dy = x1 - x0, y1 - y0
+  local count = math.max(math.abs(dx), math.abs(dy))
+  local direction = walkers.step_heading(dx, dy)
+  for i = 1, count do
+    local x = x0 + math.floor(i * dx / count + 0.5)
+    local y = y0 + math.floor(i * dy / count + 0.5)
+    step(walker, key, mark, surface, x, y, direction, reach)
+  end
+end
+
 -- A player stepped onto a new tile (on_player_changed_position).
 function footprints.player_moved(player)
   if not settings.global[names.setting_player_footprints].value then return end
@@ -117,9 +132,28 @@ end
 -- and it picks up dirt that many times faster, so a full trail takes as many grass steps as a player's.
 footprints.VEHICLE_REACH = 2
 
--- A vehicle stepped onto tile (x, y) of `surface`. Its dirt counter is keyed by its unit_number.
-function footprints.vehicle_stepped(unit_number, mark, surface, x, y, direction)
-  step("vehicle", unit_number, mark, surface, x, y, direction, footprints.VEHICLE_REACH)
+-- A vehicle went from tile (x0, y0) to tile (x1, y1) of `surface` since its last look. Its dirt counter is keyed
+-- by its unit_number.
+function footprints.vehicle_moved(unit_number, mark, surface, x0, y0, x1, y1)
+  walk_line("vehicle", unit_number, mark, surface, x0, y0, x1, y1, footprints.VEHICLE_REACH)
+end
+
+-- An enemy's trail is as long as a player's.
+footprints.ENEMY_REACH = 1
+
+-- An enemy went from tile (x0, y0) to tile (x1, y1) of `surface` since its last look. Its dirt counter is keyed
+-- by its unit_number. Where no chunk on the way may hold paved floor, every step is on natural ground: the feet
+-- pick up dirt for each with no tile read, as most of an enemy's walk is far from any floor.
+function footprints.enemy_moved(unit_number, mark, surface, x0, y0, x1, y1)
+  local reach = footprints.ENEMY_REACH
+  if paved_areas.may_hold(surface, x0, y0, x1, y1) then
+    walk_line("enemy", unit_number, mark, surface, x0, y0, x1, y1, reach)
+    return
+  end
+  -- All the steps at once: each adds the same dirt up to the same cap, so one step with their sum is the same.
+  local distance = settings.global[names.setting_footprint_distance].value * reach
+  local steps = math.max(math.abs(x1 - x0), math.abs(y1 - y0))
+  feet.step("enemy", unit_number, false, distance, planet_colour(surface), feet.DIRT_PER_STEP * reach * steps)
 end
 
 -- Whether a waiting print can still land: the tile may have changed since the step. The surface may be

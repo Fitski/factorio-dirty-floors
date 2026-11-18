@@ -1,5 +1,4 @@
--- Which things in the game leave footprints, and which way they go.
--- Players and vehicles. Enemies come later.
+-- Which things in the game leave footprints, and which way they go: players, vehicles and enemies.
 
 local dirt_names = require("shared.dirt-names")
 
@@ -80,6 +79,28 @@ function walkers.vehicle_mark(entity)
     if grounded(leg.prototype) then return mark end
   end
   return nil
+end
+
+-- The enemies that leave prints, by entity type and the mod that created their prototype: the base game's
+-- units (its biters and spitters) leave biter prints. Another mod's enemy units leave nothing for now, with no
+-- list of mods: the game names each prototype's creator (`prototypes.get_history`, PrototypeHistory).
+local ENEMY_MARKS = { ["unit"] = { ["base"] = "biter" } }
+local enemy_marks = {} -- prototype name -> its mark, or false; read once per name, as prototypes stay fixed
+
+-- The prints an enemy leaves ("biter"), or nil when it leaves none. Only walkers on the ground count: the
+-- unit's collision mask needs the `player` layer, as the game's default for units has
+-- (data/core/lualib/collision-mask-defaults.lua). A flyer or a swimmer from another mod has none.
+function walkers.enemy_mark(entity)
+  local by_creator = ENEMY_MARKS[entity.type]
+  if not by_creator then return nil end
+  local name = entity.name
+  local mark = enemy_marks[name]
+  if mark == nil then
+    mark = by_creator[prototypes.get_history(entity.type, name).created] or false
+    if mark and not grounded(entity.prototype) then mark = false end
+    enemy_marks[name] = mark
+  end
+  return mark or nil
 end
 
 return walkers
