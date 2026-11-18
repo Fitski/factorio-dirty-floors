@@ -1,0 +1,9 @@
+-- Names both stages share: the load stage writes under them, the running mod reads them back.
+return {
+  -- The mod-data prototype that carries the paved floor list from the load stage to the running mod.
+  paved_floors_mod_data = "dirty-floors-paved-floors",
+
+  -- Mod settings (settings.lua), read by the running mod through `settings.global`.
+  setting_player_footprints = "dirty-floors-player-footprints",
+  setting_footprint_distance = "dirty-floors-footprint-distance",
+}

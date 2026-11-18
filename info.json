@@ -1,0 +1,9 @@
+{
+  "name": "dirty-floors",
+  "version": "0.1.0",
+  "title": "Dirty Floors (Sweepbot extension)",
+  "author": "graxx",
+  "factorio_version": "2.1",
+  "description": "Paved floors get dirty again over time, and feet leave dirt where they walk, so Sweepbot always has something to clean.",
+  "dependencies": ["base >= 2.1.0", "Sweepbot >= 2.1.0"]
+}

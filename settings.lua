@@ -1,0 +1,24 @@
+-- Mod settings. Map-wide ("runtime-global"): one value for the whole save, changeable while playing.
+
+local names = require("shared.names")
+
+data:extend({
+  {
+    type = "bool-setting",
+    name = names.setting_player_footprints,
+    setting_type = "runtime-global",
+    default_value = true,
+    order = "a-a",
+  },
+  {
+    -- How many paved tiles a walker with the dirtiest feet leaves footprints on. 16 by
+    -- default, set in play tests.
+    type = "int-setting",
+    name = names.setting_footprint_distance,
+    setting_type = "runtime-global",
+    default_value = 16,
+    minimum_value = 1,
+    maximum_value = 32,
+    order = "b-a",
+  },
+})
