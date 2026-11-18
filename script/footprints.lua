@@ -1,12 +1,13 @@
 -- Footprints on paved floors: one step of a walker in, a print on the floor out.
 --
--- Footprints come from dirty feet and point the way the walker went. For now: players, brown placeholder
--- prints.
+-- Footprints come from dirty feet, point the way the walker went and take the colour of the planet where
+-- the feet got dirty. Busy paths become worn trails: a step on a tile that already holds a print swaps it
+-- for a darker one. For now: players.
 --
 -- A step and its print happen apart. The step runs in the move event: the dirt counter steps at once, in
 -- walk order, and the print to make is written on the work budget's waiting list with where (surface, x, y)
--- and what (shade, direction), since the walker has moved on by the time it is placed. The print is placed
--- a few ticks later, oldest first, after a fresh look at the tile.
+-- and what (shade, colour, direction), since the walker has moved on by the time it is placed. The print is
+-- placed a few ticks later, oldest first, after a fresh look at the tile.
 
 local names = require("shared.names")
 local dirt_names = require("shared.dirt-names")
@@ -17,9 +18,8 @@ local budget = require("script.budget")
 
 local footprints = {}
 
-local COLOUR = "brown" -- Nauvis; a colour per planet comes later
 local PLAYER_PRINT = "player-footprint" -- the work budget's job kind
-local PLAYER_PRINTS = dirt_names.all("player", COLOUR)
+local PLAYER_PRINT_LEVELS = dirt_names.levels("player") -- every player print name -> its darkness level
 
 -- A building, belt, rail or other `object`-layer entity overlaps the tile: a print would be hidden under
 -- it, where Sweepbot cannot reach. The area sits a little inside the tile, so a neighbour whose box only
@@ -32,11 +32,32 @@ local function covered(surface, x, y)
   }) > 0
 end
 
--- The tile already holds a footprint. create_decoratives would merge a second one of the same name into
--- it ("merge decoratives of the same type that already exist", LuaSurface, doc-html), so the tile keeps
--- the print it has; worn trails come later.
-local function has_print(surface, x, y)
-  return #surface.find_decoratives_filtered({ position = { x = x, y = y }, name = PLAYER_PRINTS, limit = 1 }) > 0
+-- Removes the player prints already on the tile and returns the darkest one's level, or nil when there
+-- were none. The tile is searched without a name filter and the names looked up here, so the call does not
+-- carry the list of every print name.
+local function take_prints(surface, x, y)
+  local darkest
+  for _, found in ipairs(surface.find_decoratives_filtered({ position = { x = x, y = y } })) do
+    local name = found.decorative.name
+    local level = PLAYER_PRINT_LEVELS[name]
+    if level then
+      surface.destroy_decoratives({ position = { x = x, y = y }, name = name })
+      darkest = math.max(darkest or 0, level)
+    end
+  end
+  return darkest
+end
+
+-- A step over a print makes it one level darker than the darker of the print there and the print the step
+-- leaves, up to the darkest worn level.
+local function worn(level_there, shade)
+  return math.min(math.max(level_there, shade) + 1, dirt_names.LEVELS)
+end
+
+-- The footprint colour of dirt picked up on this surface's planet.
+local function planet_colour(surface)
+  local planet = surface.planet
+  return dirt_names.colour_of_planet(planet and planet.name)
 end
 
 -- A player stepped onto a new tile (on_player_changed_position).
@@ -51,7 +72,7 @@ function footprints.player_moved(player)
   local distance = settings.global[names.setting_footprint_distance].value
 
   -- The feet touch the floor whether or not the print can land, so the step always counts.
-  local shade = feet.step("player", player.index, paved, distance)
+  local shade, colour = feet.step("player", player.index, paved, distance, not paved and planet_colour(surface) or nil)
   if not shade then return end
 
   budget.add({
@@ -60,46 +81,62 @@ function footprints.player_moved(player)
     x = x,
     y = y,
     shade = shade,
+    colour = colour,
     direction = walkers.heading(player, body),
   })
 end
 
 -- Whether a waiting print can still land: the tile may have changed since the step. The surface may be
--- gone, the floor mined, a building placed on it, or another print made there.
+-- gone, the floor mined, or a building placed on it.
 local function can_land(surface, x, y)
   return surface.valid
     and paved_floors.is_paved(surface.get_tile(x, y).name)
     and not covered(surface, x, y)
-    and not has_print(surface, x, y)
 end
 
 -- Places a batch of waiting player prints, oldest first, with one create_decoratives call per surface.
--- has_print sees only what is already on the floor, so a tile stepped on twice in one batch is marked
--- here and keeps the older print.
+-- A print already on the tile is destroyed and its darker successor placed: create_decoratives would keep
+-- both, or merge one of the same name into a higher amount ("merge decoratives of the same type that
+-- already exist", LuaSurface, doc-html). A tile stepped on twice in one batch darkens in the batch, as the
+-- floor does not hold the first print yet.
 function footprints.place(prints)
-  local by_surface = {} -- surface index -> { surface = LuaSurface, decoratives = { ... } }
-  local taken = {}
+  local by_surface = {} -- surface index -> { surface = LuaSurface, prints = { tile entry, ... } }
+  local placing = {} -- "surface,x,y" -> tile entry: the print this batch puts on the tile
   for _, p in ipairs(prints) do
     if can_land(p.surface, p.x, p.y) then
       local index = p.surface.index
       local tile = index .. "," .. p.x .. "," .. p.y
-      if not taken[tile] then
-        taken[tile] = true
+      local entry = placing[tile]
+      if entry then
+        entry.level = worn(entry.level, p.shade)
+      else
+        local level_there = take_prints(p.surface, p.x, p.y)
+        local level = level_there and worn(level_there, p.shade) or p.shade
+        entry = { x = p.x, y = p.y, level = level }
+        placing[tile] = entry
         local group = by_surface[index]
         if not group then
-          group = { surface = p.surface, decoratives = {} }
+          group = { surface = p.surface, prints = {} }
           by_surface[index] = group
         end
-        group.decoratives[#group.decoratives + 1] = {
-          name = dirt_names.name("player", COLOUR, p.shade, p.direction),
-          position = { x = p.x, y = p.y },
-          amount = 1,
-        }
+        group.prints[#group.prints + 1] = entry
       end
+      -- The newest walker sets the colour and the way the print points. A print waiting from a save made
+      -- before colours has none: it takes the default.
+      entry.colour = p.colour or dirt_names.DEFAULT_COLOUR
+      entry.direction = p.direction
     end
   end
   for _, group in pairs(by_surface) do
-    group.surface.create_decoratives({ check_collision = false, decoratives = group.decoratives })
+    local decoratives = {}
+    for i, entry in ipairs(group.prints) do
+      decoratives[i] = {
+        name = dirt_names.name("player", entry.colour, entry.level, entry.direction),
+        position = { x = entry.x, y = entry.y },
+        amount = 1,
+      }
+    end
+    group.surface.create_decoratives({ check_collision = false, decoratives = decoratives })
   end
 end
 

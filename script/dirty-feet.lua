@@ -5,8 +5,12 @@
 -- floor leaves one print and takes 1 off. At 0 the feet are clean and the entry goes, so a missing entry
 -- means clean feet and `storage` holds only the walkers that are dirty right now.
 --
--- storage.dirty_feet[kind][key] = dirt. The kind keeps the keys apart: a player is keyed by its
--- player_index, later walkers (cars, biters) by their unit_number, and both count from 1.
+-- The feet take the colour of the ground they last got dirty on, and their prints keep it until they get
+-- dirty somewhere else.
+--
+-- storage.dirty_feet[kind][key] = { dirt = number, colour = footprint colour }. The kind keeps the keys
+-- apart: a player is keyed by its player_index, later walkers (cars, biters) by their unit_number, and both
+-- count from 1.
 
 local dirt_names = require("shared.dirt-names")
 
@@ -27,15 +31,34 @@ local function walkers_of(kind, create)
   return all[kind]
 end
 
--- One step of one walker. `paved` is true on a paved floor; `distance` is the footprint distance setting.
--- Returns the shade of the print this step leaves (1 faintest .. dirt_names.SHADES darkest), or nil.
-function feet.step(kind, key, paved, distance)
+-- A walker's entry, or nil when its feet are clean. A save made before colours holds only the dirt, a
+-- number: it reads as the default colour.
+local function entry_of(walkers, key)
+  local entry = walkers[key]
+  if type(entry) == "number" then
+    entry = { dirt = entry, colour = dirt_names.DEFAULT_COLOUR }
+    walkers[key] = entry
+  end
+  return entry
+end
+
+-- One step of one walker. `paved` is true on a paved floor; `distance` is the footprint distance setting;
+-- `colour` is the footprint colour of the ground stepped on, used only on natural ground.
+-- Returns the shade of the print this step leaves (1 faintest .. dirt_names.SHADES darkest) and its colour,
+-- or nil.
+function feet.step(kind, key, paved, distance, colour)
   local walkers = walkers_of(kind, true)
+  local entry = entry_of(walkers, key)
   -- Capped to the current distance each step, so a lowered setting takes hold at once.
-  local dirt = math.min(walkers[key] or 0, distance)
+  local dirt = math.min(entry and entry.dirt or 0, distance)
 
   if not paved then
-    walkers[key] = math.min(dirt + feet.DIRT_PER_STEP, distance)
+    dirt = math.min(dirt + feet.DIRT_PER_STEP, distance)
+    if entry then
+      entry.dirt, entry.colour = dirt, colour
+    else
+      walkers[key] = { dirt = dirt, colour = colour }
+    end
     return nil
   end
 
@@ -46,8 +69,12 @@ function feet.step(kind, key, paved, distance)
   -- The shade shows how dirty the feet are before this step: full feet give the darkest print.
   local shade = math.ceil(dirt / distance * dirt_names.SHADES)
   dirt = dirt - 1
-  walkers[key] = dirt > 0 and dirt or nil
-  return shade
+  if dirt > 0 then
+    entry.dirt = dirt
+  else
+    walkers[key] = nil
+  end
+  return shade, entry.colour
 end
 
 -- The walker is gone from the game: drop its entry.
@@ -56,10 +83,12 @@ function feet.forget(kind, key)
   if walkers then walkers[key] = nil end
 end
 
--- How dirty a walker's feet are now; 0 when clean.
+-- How dirty a walker's feet are now; 0 when clean. Reads only: an entry from before colours stays a number.
 function feet.dirt(kind, key)
   local walkers = walkers_of(kind)
-  return walkers and walkers[key] or 0
+  local entry = walkers and walkers[key]
+  if type(entry) == "number" then return entry end
+  return entry and entry.dirt or 0
 end
 
 return feet

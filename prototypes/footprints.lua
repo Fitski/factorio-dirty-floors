@@ -2,10 +2,10 @@
 --
 -- Sweepbot cleans any decorative on a paved tile, so each footprint is an
 -- `optimized-decorative` (DecorativePrototype, doc-html/prototype-api.json). Decoratives cannot be rotated
--- when placed, so every direction is its own prototype, and so is every fade shade.
+-- when placed, so every direction is its own prototype, and so is every darkness level and colour.
 --
--- PLACEHOLDER ART: the game's orange hint arrows (`__core__/graphics/arrows/`), tinted brown; a diagonal is
--- two arrows on top of each other. The real footprint art comes later.
+-- PLACEHOLDER ART: the game's orange hint arrows (`__core__/graphics/arrows/`), tinted per colour; a
+-- diagonal is two arrows on top of each other. The real footprint art comes later.
 
 local dirt_names = require("shared.dirt-names")
 
@@ -19,36 +19,45 @@ local DIRECTION_ARROWS = {
   north = { "up" }, northeast = { "up", "right" }, east = { "right" }, southeast = { "down", "right" },
   south = { "down" }, southwest = { "down", "left" }, west = { "left" }, northwest = { "up", "left" },
 }
--- Brown, for Nauvis. The footprint colour follows the planet.
-local BROWN = { r = 0.45, g = 0.3, b = 0.15 }
--- Opacity per shade, faintest first. The game blends with premultiplied alpha, so the colour is
--- multiplied by the opacity too.
-local OPACITY = { 0.3, 0.5, 0.75, 1 }
+-- The colour of each planet's dirt (dirt_names.COLOURS). Fulgora's is a neutral grey placeholder.
+local TINTS = {
+  brown = { r = 0.45, g = 0.3, b = 0.15 },
+  ash = { r = 0.12, g = 0.11, b = 0.1 },
+  snow = { r = 0.92, g = 0.94, b = 1 },
+  fulgora = { r = 0.4, g = 0.4, b = 0.42 },
+}
+-- Per darkness level, faintest first: how opaque the print is, and how much of its colour is kept (the
+-- rest goes to black). The fade shades only grow more opaque; the worn levels darken the full print. The
+-- game blends with premultiplied alpha, so the colour is multiplied by the opacity too.
+local OPACITY = { 0.3, 0.5, 0.75, 1, 1, 1, 1, 1 }
+local BRIGHTNESS = { 1, 1, 1, 1, 0.8, 0.62, 0.46, 0.32 }
 
-local function arrow(which, opacity)
+local function arrow(which, tint, level)
   local size = ARROW_SIZE[which]
+  local opacity, keep = OPACITY[level], OPACITY[level] * BRIGHTNESS[level]
   return {
     filename = ARROWS .. which .. ".png",
     width = size[1],
     height = size[2],
     scale = 0.3,
-    tint = { r = BROWN.r * opacity, g = BROWN.g * opacity, b = BROWN.b * opacity, a = opacity },
+    tint = { r = tint.r * keep, g = tint.g * keep, b = tint.b * keep, a = opacity },
   }
 end
 
--- The footprint decoratives of one walker kind and colour: every shade in every direction.
+-- The footprint decoratives of one walker kind and colour: every darkness level in every direction.
 function footprints.prototypes(kind, colour)
-  assert(#OPACITY == dirt_names.SHADES, "one opacity per shade")
+  assert(#OPACITY == dirt_names.LEVELS and #BRIGHTNESS == dirt_names.LEVELS, "one opacity and brightness per level")
+  local tint = assert(TINTS[colour], "no tint for colour " .. tostring(colour))
   local list = {}
-  for shade = 1, dirt_names.SHADES do
+  for level = 1, dirt_names.LEVELS do
     for _, direction in ipairs(dirt_names.DIRECTIONS) do
       local layers = {}
       for _, which in ipairs(DIRECTION_ARROWS[direction]) do
-        layers[#layers + 1] = arrow(which, OPACITY[shade])
+        layers[#layers + 1] = arrow(which, tint, level)
       end
       list[#list + 1] = {
         type = "optimized-decorative",
-        name = dirt_names.name(kind, colour, shade, direction),
+        name = dirt_names.name(kind, colour, level, direction),
         -- Above the ground and the floor's own decals, below belts (RenderLayer, doc-html).
         render_layer = "decorative",
         pictures = { { layers = layers } },

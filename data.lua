@@ -2,5 +2,9 @@
 -- final fixes see them and give them a scrub effect.
 
 local footprints = require("prototypes.footprints")
+local dirt_names = require("shared.dirt-names")
 
-data:extend(footprints.prototypes("player", "brown"))
+-- The player's footprints in every planet's colour.
+for _, colour in ipairs(dirt_names.COLOURS) do
+  data:extend(footprints.prototypes("player", colour))
+end
