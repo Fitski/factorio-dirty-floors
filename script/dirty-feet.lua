@@ -2,15 +2,16 @@
 --
 -- Feet get dirty step by step: a counter per
 -- walker. A step on natural ground adds DIRT_PER_STEP, up to the footprint distance. A step on a paved
--- floor leaves one print and takes 1 off. At 0 the feet are clean and the entry goes, so a missing entry
--- means clean feet and `storage` holds only the walkers that are dirty right now.
+-- floor takes 1 off and leaves one print (a caller may skip some: step returns how many paved steps the feet
+-- made since they last got dirty, so a walker can print every second one). At 0 the feet are clean and the
+-- entry goes, so a missing entry means clean feet and `storage` holds only the walkers that are dirty right now.
 --
 -- The feet take the colour of the ground they last got dirty on, and their prints keep it until they get
 -- dirty somewhere else.
 --
--- storage.dirty_feet[kind][key] = { dirt = number, colour = footprint colour }. The kind keeps the keys
--- apart: a player is keyed by its player_index, later walkers (cars, biters) by their unit_number, and both
--- count from 1.
+-- storage.dirty_feet[kind][key] = { dirt = number, colour = footprint colour, paved_steps = number or nil }.
+-- The kind keeps the keys apart: a player is keyed by its player_index, later walkers (cars, biters) by their
+-- unit_number, and both count from 1.
 
 local dirt_names = require("shared.dirt-names")
 
@@ -56,7 +57,7 @@ function feet.step(kind, key, paved, distance, colour, pickup)
   if not paved then
     dirt = math.min(dirt + (pickup or feet.DIRT_PER_STEP), distance)
     if entry then
-      entry.dirt, entry.colour = dirt, colour
+      entry.dirt, entry.colour, entry.paved_steps = dirt, colour, nil
     else
       walkers[key] = { dirt = dirt, colour = colour }
     end
@@ -69,13 +70,14 @@ function feet.step(kind, key, paved, distance, colour, pickup)
   end
   -- The shade shows how dirty the feet are before this step: full feet give the darkest print.
   local shade = math.ceil(dirt / distance * dirt_names.SHADES)
+  local paved_steps = (entry.paved_steps or 0) + 1
   dirt = dirt - 1
   if dirt > 0 then
-    entry.dirt = dirt
+    entry.dirt, entry.paved_steps = dirt, paved_steps
   else
     walkers[key] = nil
   end
-  return shade, entry.colour
+  return shade, entry.colour, paved_steps
 end
 
 -- The walker is gone from the game: drop its entry.

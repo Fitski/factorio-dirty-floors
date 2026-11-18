@@ -83,7 +83,7 @@ end
 -- work budget. `walker` and `key` name the walker's dirt counter (dirty-feet.lua); `mark` is the kind of
 -- print (dirt_names.MARKS); `direction` the way the print points; `reach` how many times the footprint
 -- distance the walker's trail is. A tile no walker can stand on is no step.
-local function step(walker, key, mark, surface, x, y, direction, reach)
+local function step(walker, key, mark, surface, x, y, direction, reach, every)
   local tile_name = surface.get_tile(x, y).name
   local paved = paved_floors.is_paved(tile_name)
   if not paved and not can_stand(tile_name) then return end
@@ -91,8 +91,10 @@ local function step(walker, key, mark, surface, x, y, direction, reach)
 
   -- The feet touch the floor whether or not the print can land, so the step always counts.
   local colour_here = not paved and planet_colour(surface) or nil
-  local shade, colour = feet.step(walker, key, paved, distance, colour_here, feet.DIRT_PER_STEP * reach)
+  local shade, colour, paved_steps = feet.step(walker, key, paved, distance, colour_here, feet.DIRT_PER_STEP * reach)
   if not shade then return end
+  -- The first paved step after natural ground always prints; then every `every`-th one.
+  if (paved_steps - 1) % (every or 1) ~= 0 then return end
 
   budget.add({
     kind = PRINT,
@@ -108,14 +110,14 @@ end
 
 -- The steps of a walker that went from tile (x0, y0) to tile (x1, y1) between two looks: every tile on the
 -- straight line, the new tile last, each its own step, all pointing the way the line goes.
-local function walk_line(walker, key, mark, surface, x0, y0, x1, y1, reach)
+local function walk_line(walker, key, mark, surface, x0, y0, x1, y1, reach, every)
   local dx, dy = x1 - x0, y1 - y0
   local count = math.max(math.abs(dx), math.abs(dy))
   local direction = walkers.step_heading(dx, dy)
   for i = 1, count do
     local x = x0 + math.floor(i * dx / count + 0.5)
     local y = y0 + math.floor(i * dy / count + 0.5)
-    step(walker, key, mark, surface, x, y, direction, reach)
+    step(walker, key, mark, surface, x, y, direction, reach, every)
   end
 end
 
@@ -128,13 +130,18 @@ function footprints.clip(x0, y0, x1, y1, max)
   return x1 - math.floor((x1 - x0) * max / count + 0.5), y1 - math.floor((y1 - y0) * max / count + 0.5)
 end
 
+-- Feet print on every WALKER_PRINT_EVERY-th paved tile, so a trail of the same length holds fewer, more spread out
+-- prints; tyres and legs (vehicles) print on every tile.
+footprints.WALKER_PRINT_EVERY = 2
+
 -- A player stepped onto a new tile (on_player_changed_position).
 function footprints.player_moved(player)
   if not settings.global[names.setting_player_footprints].value then return end
   local body = walkers.player_body(player)
   if not body then return end
   local x, y = math.floor(body.position.x), math.floor(body.position.y)
-  step("player", player.index, "player", body.surface, x, y, walkers.heading(player, body), 1)
+  step("player", player.index, "player", body.surface, x, y, walkers.heading(player, body), 1,
+    footprints.WALKER_PRINT_EVERY)
 end
 
 -- Tyres and legs hold more dirt than feet: a vehicle's trail is VEHICLE_REACH times the footprint distance,
@@ -156,7 +163,7 @@ footprints.ENEMY_REACH = 1
 function footprints.enemy_moved(unit_number, mark, surface, x0, y0, x1, y1)
   local reach = footprints.ENEMY_REACH
   if paved_areas.may_hold(surface, x0, y0, x1, y1) then
-    walk_line("enemy", unit_number, mark, surface, x0, y0, x1, y1, reach)
+    walk_line("enemy", unit_number, mark, surface, x0, y0, x1, y1, reach, footprints.WALKER_PRINT_EVERY)
     return
   end
   -- All the steps at once: each adds the same dirt up to the same cap, so one step with their sum is the same.
