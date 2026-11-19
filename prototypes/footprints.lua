@@ -4,13 +4,22 @@
 -- `optimized-decorative` (DecorativePrototype, doc-html/prototype-api.json). Decoratives cannot be rotated
 -- when placed, so every direction is its own prototype, and so is every shade and colour.
 --
--- PLACEHOLDER ART: the game's orange hint arrows (`__core__/graphics/arrows/`), tinted per colour; a
--- diagonal is two arrows on top of each other. Each kind of mark has its own arrow size, as the tint
--- already carries the planet colour. The real footprint art comes later.
+-- A mark with a sprite sheet (graphics/footprints/<mark>.png, laid out in prototypes/footprint-sheets.lua) draws
+-- every print from it: grey art with its own alpha per shade, tinted per planet colour, so the colours share one
+-- picture.
+--
+-- PLACEHOLDER ART for a mark with no sheet yet: the game's orange hint arrows (`__core__/graphics/arrows/`),
+-- tinted per colour; a diagonal is two arrows on top of each other. Each kind of mark has its own arrow size, as
+-- the tint already carries the planet colour.
 
 local dirt_names = require("shared.dirt-names")
+local sheets = require("prototypes.footprint-sheets")
 
 local footprints = {}
+
+local SHEETS = "__dirty-floors__/graphics/footprints/"
+-- A sheet holds 64 pixels to a tile and is drawn at half size, as the game's own high-resolution art.
+local SHEET_SCALE = 0.5
 
 local ARROWS = "__core__/graphics/arrows/hint-orange-arrow-"
 -- Pixel sizes of the arrow files in the installed game (2.1.24).
@@ -48,25 +57,50 @@ local function arrow(which, tint, shade, scale, kept)
   }
 end
 
+-- One print's pictures from its mark's sheet: the cells of its direction in the row of its shade. Each cell is a
+-- variation the game picks from. The art carries the shade in its own alpha, so the tint gives only the colour,
+-- and a mark that keeps less of its colour (`kept`) goes that much darker.
+local function sheet_pictures(kind, layout, tint, shade, direction_index, kept)
+  return {
+    sheet = {
+      filename = SHEETS .. kind .. ".png",
+      width = layout.width,
+      height = layout.height,
+      x = (direction_index - 1) * layout.variations * layout.width,
+      y = (shade - 1) * layout.height,
+      variation_count = layout.variations,
+      line_length = layout.variations,
+      scale = SHEET_SCALE,
+      tint = { r = tint.r * kept, g = tint.g * kept, b = tint.b * kept, a = 1 },
+    },
+  }
+end
+
+local function arrow_pictures(direction, tint, shade, scale, kept)
+  local layers = {}
+  for _, which in ipairs(DIRECTION_ARROWS[direction]) do
+    layers[#layers + 1] = arrow(which, tint, shade, scale, kept)
+  end
+  return { { layers = layers } }
+end
+
 -- The footprint decoratives of one kind of mark and colour: every shade in every direction.
 function footprints.prototypes(kind, colour)
   assert(#OPACITY == dirt_names.SHADES, "one opacity per shade")
   local tint = assert(TINTS[colour], "no tint for colour " .. tostring(colour))
   local scale = assert(SCALE[kind], "no arrow size for mark " .. tostring(kind))
   local kept = DARKNESS[kind] or 1
+  local layout = sheets[kind]
   local list = {}
   for shade = 1, dirt_names.SHADES do
-    for _, direction in ipairs(dirt_names.DIRECTIONS) do
-      local layers = {}
-      for _, which in ipairs(DIRECTION_ARROWS[direction]) do
-        layers[#layers + 1] = arrow(which, tint, shade, scale, kept)
-      end
+    for index, direction in ipairs(dirt_names.DIRECTIONS) do
       list[#list + 1] = {
         type = "optimized-decorative",
         name = dirt_names.name(kind, colour, shade, direction),
         -- Above the ground and the floor's own decals, below belts (RenderLayer, doc-html).
         render_layer = "decorative",
-        pictures = { { layers = layers } },
+        pictures = layout and sheet_pictures(kind, layout, tint, shade, index, kept)
+          or arrow_pictures(direction, tint, shade, scale, kept),
       }
     end
   end
