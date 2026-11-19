@@ -11,11 +11,8 @@ dirt_names.DIRECTIONS = { "north", "northeast", "east", "southeast", "south", "s
 -- spidertron leg marks, the prints of biters and spitters, of Gleba's pentapods, and the demolishers' track.
 dirt_names.MARKS = { "player", "tyre", "tank", "spider", "biter", "pentapod", "demolisher" }
 
--- Darkness levels of a footprint, 1 the faintest. Levels 1 to SHADES are the fade of a dirty walker's
--- trail; the WORN levels above them come only from more passes over the same tile.
+-- Shades of a footprint, 1 the faintest: the fade of a dirty walker's trail.
 dirt_names.SHADES = 4
-dirt_names.WORN = 4
-dirt_names.LEVELS = dirt_names.SHADES + dirt_names.WORN
 
 -- Footprint colours. Each planet's dirt has its own; a planet not listed here gets DEFAULT_COLOUR.
 dirt_names.COLOURS = { "brown", "ash", "snow", "fulgora" }
@@ -40,28 +37,28 @@ function dirt_names.colour_of_planet(planet_name)
 end
 
 -- The decorative for one footprint, e.g. "dirty-floors-footprint-player-brown-4-north". `kind` is one of MARKS.
-function dirt_names.name(kind, colour, level, direction)
-  return "dirty-floors-footprint-" .. kind .. "-" .. colour .. "-" .. level .. "-" .. direction
+function dirt_names.name(kind, colour, shade, direction)
+  return "dirty-floors-footprint-" .. kind .. "-" .. colour .. "-" .. shade .. "-" .. direction
 end
 
--- Every footprint of one mark kind, in all colours: name -> its darkness level.
-function dirt_names.levels(kind)
-  local levels = {}
+-- Every footprint of one mark kind, in all colours: name -> its shade.
+function dirt_names.shades(kind)
+  local shades = {}
   for _, colour in ipairs(dirt_names.COLOURS) do
-    for level = 1, dirt_names.LEVELS do
+    for shade = 1, dirt_names.SHADES do
       for _, direction in ipairs(dirt_names.DIRECTIONS) do
-        levels[dirt_names.name(kind, colour, level, direction)] = level
+        shades[dirt_names.name(kind, colour, shade, direction)] = shade
       end
     end
   end
-  return levels
+  return shades
 end
 
--- Every footprint of every mark kind: name -> its darkness level.
-function dirt_names.all_levels()
+-- Every footprint of every mark kind: name -> its shade.
+function dirt_names.all_shades()
   local all = {}
   for _, kind in ipairs(dirt_names.MARKS) do
-    for name, level in pairs(dirt_names.levels(kind)) do all[name] = level end
+    for name, shade in pairs(dirt_names.shades(kind)) do all[name] = shade end
   end
   return all
 end

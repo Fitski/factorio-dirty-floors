@@ -1,9 +1,10 @@
 -- Footprints on paved floors: one step of a walker in, a print on the floor out.
 --
 -- Footprints come from dirty feet, point the way the walker went and take the colour of the planet where
--- the feet got dirty. Busy paths become worn trails: a step on a tile that already holds a print swaps it
--- for a darker one. Players leave footprints, vehicles and enemies their own marks (script/vehicles.lua,
--- script/enemies.lua and script/demolishers.lua find their steps).
+-- the feet got dirty. A print keeps the feet dirty: a step onto a tile that already holds a print takes no dirt
+-- off the feet, and the print keeps its shade, taking the newest walker's mark, colour and way. Players leave
+-- footprints, vehicles and enemies their own marks (script/vehicles.lua, script/enemies.lua and
+-- script/demolishers.lua find their steps).
 --
 -- A step and its print happen apart. The step runs in the move event: the dirt counter steps at once, in
 -- walk order, and the print to make is written on the work budget's waiting list with where (surface, x, y)
@@ -25,7 +26,7 @@ local footprints = {}
 -- "player-footprint" and no mark: player prints, placed by the same handler.
 local PRINT = "footprint"
 local OLD_PLAYER_PRINT = "player-footprint"
-local PRINT_LEVELS = dirt_names.all_levels() -- every print name, of every kind of mark -> its darkness level
+local PRINT_SHADES = dirt_names.all_shades() -- every print name, of every kind of mark -> its shade
 local TINT_LEVELS = dirt_names.tint_levels() -- every pollution tint name -> its shade
 
 -- A building, belt, rail or other `object`-layer entity overlaps the tile: a print would be hidden under
@@ -40,41 +41,48 @@ local function covered(surface, x, y)
 end
 
 -- Fits a waiting print to the decoratives this version of the mod has, so that placing it cannot fail. A print
--- written down by an older version, still waiting in a save, may name a level, colour or mark that is gone: its
--- level falls back to the darkest there is, its colour to the default, and a print whose mark or direction is
+-- written down by an older version, still waiting in a save, may name a shade, colour or mark that is gone: its
+-- shade falls back to the darkest there is, its colour to the default, and a print whose mark or direction is
 -- gone, or that has no shade, is not placed (returns false). A print from a save made before colours or before
 -- vehicles has no colour or mark: it takes the default colour and the player's footprint.
 local function mend(p)
   if type(p.direction) ~= "string" or type(p.shade) ~= "number" then return false end
   p.mark = p.mark or "player"
-  if not (p.colour and PRINT_LEVELS[dirt_names.name(p.mark, p.colour, 1, p.direction)]) then
+  if not (p.colour and PRINT_SHADES[dirt_names.name(p.mark, p.colour, 1, p.direction)]) then
     p.colour = dirt_names.DEFAULT_COLOUR
   end
-  if not PRINT_LEVELS[dirt_names.name(p.mark, p.colour, 1, p.direction)] then return false end
-  p.shade = math.min(p.shade, dirt_names.LEVELS)
+  if not PRINT_SHADES[dirt_names.name(p.mark, p.colour, 1, p.direction)] then return false end
+  p.shade = math.min(p.shade, dirt_names.SHADES)
   return true
 end
 
--- Removes the prints already on the tile, of any kind, and returns the darkest one's level, or nil when there
--- were none. The tile is searched without a name filter and the names looked up here, so the call does not
--- carry the list of every print name.
+-- The tile is searched without a name filter and the names looked up here, so the call does not carry the list of
+-- every print name.
+local function decoratives_on(surface, x, y)
+  return surface.find_decoratives_filtered({ position = { x = x, y = y } })
+end
+
+-- Whether tile (x, y) holds a print of any walker. The pollution tint is not a print.
+local function holds_print(surface, x, y)
+  for _, found in ipairs(decoratives_on(surface, x, y)) do
+    if PRINT_SHADES[found.decorative.name] then return true end
+  end
+  return false
+end
+
+-- Removes the prints already on the tile, of any kind, and returns the darkest one's shade, or nil when there
+-- were none.
 local function take_prints(surface, x, y)
   local darkest
-  for _, found in ipairs(surface.find_decoratives_filtered({ position = { x = x, y = y } })) do
+  for _, found in ipairs(decoratives_on(surface, x, y)) do
     local name = found.decorative.name
-    local level = PRINT_LEVELS[name]
-    if level then
+    local shade = PRINT_SHADES[name]
+    if shade then
       surface.destroy_decoratives({ position = { x = x, y = y }, name = name })
-      darkest = math.max(darkest or 0, level)
+      darkest = math.max(darkest or 0, shade)
     end
   end
   return darkest
-end
-
--- A step over a print makes it one level darker than the darker of the print there and the print the step
--- leaves, up to the darkest worn level.
-local function worn(level_there, shade)
-  return math.min(math.max(level_there, shade) + 1, dirt_names.LEVELS)
 end
 
 -- The footprint colour of dirt picked up on this surface's planet.
@@ -106,12 +114,17 @@ local function step(walker, key, mark, surface, x, y, direction, reach, every)
   if not paved and not can_stand(tile_name) then return end
   local distance = settings.global[names.setting_footprint_distance].value * reach
 
+  -- Only dirty feet read the floor's decoratives: clean feet leave a print as it is. A print still waiting on the
+  -- work budget is not on the floor yet, so it does not count.
+  local on_print = paved and feet.dirt(walker, key) > 0 and holds_print(surface, x, y)
   -- The feet touch the floor whether or not the print can land, so the step always counts.
   local colour_here = not paved and planet_colour(surface) or nil
-  local shade, colour, paved_steps = feet.step(walker, key, paved, distance, colour_here, feet.DIRT_PER_STEP * reach)
+  local shade, colour, paved_steps =
+    feet.step(walker, key, paved, distance, colour_here, feet.DIRT_PER_STEP * reach, on_print)
   if not shade then return end
-  -- The first paved step after natural ground always prints; then every `every`-th one.
-  if (paved_steps - 1) % (every or 1) ~= 0 then return end
+  -- The first paved step after natural ground always prints; then every `every`-th one. A step onto a print
+  -- always turns it the way this walker goes.
+  if not on_print and (paved_steps - 1) % (every or 1) ~= 0 then return end
 
   budget.add({
     kind = PRINT,
@@ -189,9 +202,9 @@ function footprints.enemy_moved(unit_number, mark, surface, x0, y0, x1, y1)
   feet.step("enemy", unit_number, false, distance, planet_colour(surface), feet.DIRT_PER_STEP * reach * steps)
 end
 
--- A demolisher's track: one tile of the band, at the full shade (the darkest fade level, SHADES; a pass over an
--- old print darkens it further, as worn trails do), when the tile is a paved floor. The track comes
--- from a dragged body, not dirty feet, so no dirt counter is kept and it never fades out.
+-- A demolisher's track: one tile of the band, at the full shade (SHADES), when the tile is a paved floor. The
+-- track comes from a dragged body, not dirty feet, so no dirt counter is kept and it never fades out; over an older
+-- print it still lands at the full shade (`track`).
 local function track(mark, surface, x, y, direction, colour)
   if not paved_floors.is_paved(surface.get_tile(x, y).name) then return end
   budget.add({
@@ -203,6 +216,7 @@ local function track(mark, surface, x, y, direction, colour)
     shade = dirt_names.SHADES,
     colour = colour,
     direction = direction,
+    track = true,
   })
 end
 
@@ -246,10 +260,11 @@ function footprints.can_land(surface, x, y)
 end
 
 -- Places a batch of waiting prints, oldest first, with one create_decoratives call per surface.
--- A print already on the tile is destroyed and its darker successor placed: create_decoratives would keep
--- both, or merge one of the same name into a higher amount ("merge decoratives of the same type that
--- already exist", LuaSurface, doc-html). A tile stepped on twice in one batch darkens in the batch, as the
--- floor does not hold the first print yet.
+-- A print already on the tile keeps its shade: it is destroyed and placed again in the newest walker's mark, colour
+-- and way, as create_decoratives would keep both, or merge one of the same name into a higher amount ("merge
+-- decoratives of the same type that already exist", LuaSurface, doc-html). A tile holding two prints (a save
+-- made before this rule) keeps the darker shade. A tile stepped on twice in one batch is handled in the batch, as
+-- the floor does not hold the first print yet. A demolisher's track lands at its own full shade.
 function footprints.place(prints)
   local by_surface = {} -- surface index -> { surface = LuaSurface, prints = { tile entry, ... } }
   local placing = {} -- "surface,x,y" -> tile entry: the print this batch puts on the tile
@@ -258,12 +273,8 @@ function footprints.place(prints)
       local index = p.surface.index
       local tile = index .. "," .. p.x .. "," .. p.y
       local entry = placing[tile]
-      if entry then
-        entry.level = worn(entry.level, p.shade)
-      else
-        local level_there = take_prints(p.surface, p.x, p.y)
-        local level = level_there and worn(level_there, p.shade) or p.shade
-        entry = { x = p.x, y = p.y, level = level }
+      if not entry then
+        entry = { x = p.x, y = p.y, shade = take_prints(p.surface, p.x, p.y) or p.shade }
         placing[tile] = entry
         local group = by_surface[index]
         if not group then
@@ -272,8 +283,9 @@ function footprints.place(prints)
         end
         group.prints[#group.prints + 1] = entry
       end
+      if p.track then entry.shade = p.shade end
       -- The newest walker sets the kind of mark, the colour and the way the print points: a car over a
-      -- footprint leaves a darker tyre mark.
+      -- footprint leaves a tyre mark of the footprint's shade.
       entry.mark = p.mark
       entry.colour = p.colour
       entry.direction = p.direction
@@ -283,7 +295,7 @@ function footprints.place(prints)
     local decoratives = {}
     for i, entry in ipairs(group.prints) do
       decoratives[i] = {
-        name = dirt_names.name(entry.mark, entry.colour, entry.level, entry.direction),
+        name = dirt_names.name(entry.mark, entry.colour, entry.shade, entry.direction),
         position = { x = entry.x, y = entry.y },
         amount = 1,
       }
@@ -294,9 +306,9 @@ end
 
 -- Dirt (prints and the pollution tint) lies on the map, not on the tile, so the mod removes it when its floor goes.
 local function take_dirt(surface, x, y)
-  for _, found in ipairs(surface.find_decoratives_filtered({ position = { x = x, y = y } })) do
+  for _, found in ipairs(decoratives_on(surface, x, y)) do
     local name = found.decorative.name
-    if PRINT_LEVELS[name] or TINT_LEVELS[name] then
+    if PRINT_SHADES[name] or TINT_LEVELS[name] then
       surface.destroy_decoratives({ position = { x = x, y = y }, name = name })
     end
   end

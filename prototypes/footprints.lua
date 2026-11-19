@@ -2,7 +2,7 @@
 --
 -- Sweepbot cleans any decorative on a paved tile, so each footprint is an
 -- `optimized-decorative` (DecorativePrototype, doc-html/prototype-api.json). Decoratives cannot be rotated
--- when placed, so every direction is its own prototype, and so is every darkness level and colour.
+-- when placed, so every direction is its own prototype, and so is every shade and colour.
 --
 -- PLACEHOLDER ART: the game's orange hint arrows (`__core__/graphics/arrows/`), tinted per colour; a
 -- diagonal is two arrows on top of each other. Each kind of mark has its own arrow size, as the tint
@@ -27,20 +27,18 @@ local TINTS = {
   snow = { r = 0.92, g = 0.94, b = 1 },
   fulgora = { r = 0.4, g = 0.4, b = 0.42 },
 }
--- Per darkness level, faintest first: how opaque the print is, and how much of its colour is kept (the
--- rest goes to black). The fade shades only grow more opaque; the worn levels darken the full print. The
--- game blends with premultiplied alpha, so the colour is multiplied by the opacity too.
 -- Arrow size per kind of mark (dirt_names.MARKS), so the kinds tell apart in game.
 local SCALE = { player = 0.3, tyre = 0.45, tank = 0.6, spider = 0.2, biter = 0.38, pentapod = 0.5, demolisher = 0.7 }
-local OPACITY = { 0.3, 0.5, 0.75, 1, 1, 1, 1, 1 }
-local BRIGHTNESS = { 1, 1, 1, 1, 0.8, 0.62, 0.46, 0.32 }
--- How much of its colour a kind of mark keeps at every level; the rest goes to black. The demolisher's track is
+-- How opaque the print is per shade, faintest first. The game blends with premultiplied alpha, so the colour is
+-- multiplied by the opacity too.
+local OPACITY = { 0.3, 0.5, 0.75, 1 }
+-- How much of its colour a kind of mark keeps at every shade; the rest goes to black. The demolisher's track is
 -- very dark.
 local DARKNESS = { demolisher = 0.4 }
 
-local function arrow(which, tint, level, scale, kept)
+local function arrow(which, tint, shade, scale, kept)
   local size = ARROW_SIZE[which]
-  local opacity, keep = OPACITY[level], OPACITY[level] * BRIGHTNESS[level] * kept
+  local opacity, keep = OPACITY[shade], OPACITY[shade] * kept
   return {
     filename = ARROWS .. which .. ".png",
     width = size[1],
@@ -50,22 +48,22 @@ local function arrow(which, tint, level, scale, kept)
   }
 end
 
--- The footprint decoratives of one kind of mark and colour: every darkness level in every direction.
+-- The footprint decoratives of one kind of mark and colour: every shade in every direction.
 function footprints.prototypes(kind, colour)
-  assert(#OPACITY == dirt_names.LEVELS and #BRIGHTNESS == dirt_names.LEVELS, "one opacity and brightness per level")
+  assert(#OPACITY == dirt_names.SHADES, "one opacity per shade")
   local tint = assert(TINTS[colour], "no tint for colour " .. tostring(colour))
   local scale = assert(SCALE[kind], "no arrow size for mark " .. tostring(kind))
   local kept = DARKNESS[kind] or 1
   local list = {}
-  for level = 1, dirt_names.LEVELS do
+  for shade = 1, dirt_names.SHADES do
     for _, direction in ipairs(dirt_names.DIRECTIONS) do
       local layers = {}
       for _, which in ipairs(DIRECTION_ARROWS[direction]) do
-        layers[#layers + 1] = arrow(which, tint, level, scale, kept)
+        layers[#layers + 1] = arrow(which, tint, shade, scale, kept)
       end
       list[#list + 1] = {
         type = "optimized-decorative",
-        name = dirt_names.name(kind, colour, level, direction),
+        name = dirt_names.name(kind, colour, shade, direction),
         -- Above the ground and the floor's own decals, below belts (RenderLayer, doc-html).
         render_layer = "decorative",
         pictures = { { layers = layers } },

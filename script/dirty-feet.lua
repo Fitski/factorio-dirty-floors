@@ -3,8 +3,10 @@
 -- Feet get dirty step by step: a counter per
 -- walker. A step on natural ground adds DIRT_PER_STEP, up to the footprint distance. A step on a paved
 -- floor takes 1 off and leaves one print (a caller may skip some: step returns how many paved steps the feet
--- made since they last got dirty, so a walker can print every second one). At 0 the feet are clean and the
--- entry goes, so a missing entry means clean feet and `storage` holds only the walkers that are dirty right now.
+-- made since they last got dirty, so a walker can print every second one). A step onto a tile that already
+-- holds a print takes nothing off: the dirt there keeps the feet dirty, so the trail runs on. At 0 the feet are
+-- clean and the entry goes, so a missing entry means clean feet and `storage` holds only the walkers that are
+-- dirty right now.
 --
 -- The feet take the colour of the ground they last got dirty on, and their prints keep it until they get
 -- dirty somewhere else.
@@ -17,8 +19,9 @@ local dirt_names = require("shared.dirt-names")
 
 local feet = {}
 
--- Dirt picked up per step on natural ground. To be tuned in play tests.
-feet.DIRT_PER_STEP = 0.5
+-- Dirt picked up per step on natural ground: at the default footprint distance (32), about 16 steps on natural
+-- ground make the feet as dirty as they get.
+feet.DIRT_PER_STEP = 2
 
 -- Creates the table in `storage`. Called on a new save and when the mod is added to an old one.
 function feet.init()
@@ -45,10 +48,11 @@ end
 
 -- One step of one walker. `paved` is true on a paved floor; `distance` is the footprint distance setting;
 -- `colour` is the footprint colour of the ground stepped on, used only on natural ground. `pickup` is the dirt a
--- natural-ground step adds (DIRT_PER_STEP when not given).
--- Returns the shade of the print this step leaves (1 faintest .. dirt_names.SHADES darkest) and its colour,
--- or nil.
-function feet.step(kind, key, paved, distance, colour, pickup)
+-- natural-ground step adds (DIRT_PER_STEP when not given). `on_print` is true for a paved tile that already holds
+-- a print: the step takes no dirt off.
+-- Returns the shade of the print this step leaves (1 faintest .. dirt_names.SHADES darkest), its colour and how
+-- many paved steps the feet made since they last got dirty, or nil when the feet are clean or on natural ground.
+function feet.step(kind, key, paved, distance, colour, pickup, on_print)
   local walkers = walkers_of(kind, true)
   local entry = entry_of(walkers, key)
   -- Capped to the current distance each step, so a lowered setting takes hold at once.
@@ -71,7 +75,7 @@ function feet.step(kind, key, paved, distance, colour, pickup)
   -- The shade shows how dirty the feet are before this step: full feet give the darkest print.
   local shade = math.ceil(dirt / distance * dirt_names.SHADES)
   local paved_steps = (entry.paved_steps or 0) + 1
-  dirt = dirt - 1
+  if not on_print then dirt = dirt - 1 end
   if dirt > 0 then
     entry.dirt, entry.paved_steps = dirt, paved_steps
   else
