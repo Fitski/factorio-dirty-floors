@@ -19,8 +19,8 @@ local dirt_names = require("shared.dirt-names")
 
 local feet = {}
 
--- Dirt picked up per step on natural ground: at the default footprint distance (32), about 16 steps on natural
--- ground make the feet as dirty as they get.
+-- Dirt picked up per step on natural ground: at the default footprint distance (16), 8 steps on natural ground
+-- make the feet as dirty as they get.
 feet.DIRT_PER_STEP = 2
 
 -- Creates the table in `storage`. Called on a new save and when the mod is added to an old one.
