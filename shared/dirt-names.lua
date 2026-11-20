@@ -8,11 +8,26 @@ local dirt_names = {}
 dirt_names.DIRECTIONS = { "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest" }
 
 -- The kinds of marks, each with its own look: the player's footprints, car tyre marks, the tank's tracks,
--- spidertron leg marks, the prints of biters and spitters, of Gleba's pentapods, and the demolishers' track.
-dirt_names.MARKS = { "player", "tyre", "tank", "spider", "biter", "pentapod", "demolisher" }
+-- spidertron leg marks, the prints of biters and spitters, the wriggler's pentapod print, the heavy foot of the
+-- legged pentapods (stompers and strafers), and the demolishers' track.
+dirt_names.MARKS = { "player", "tyre", "tank", "spider", "biter", "pentapod", "heavyfoot", "demolisher" }
 
 -- Shades of a footprint, 1 the faintest: the fade of a dirty walker's trail.
 dirt_names.SHADES = 4
+
+-- Heavy footprints come from a walker's weight, not from dirty feet: they land at the full shade and never fade,
+-- so a heavy mark has only that one shade.
+dirt_names.HEAVY = { heavyfoot = true, demolisher = true }
+
+-- The faintest shade a kind of mark has: 1, or SHADES for a heavy mark.
+function dirt_names.faintest(kind)
+  return dirt_names.HEAVY[kind] and dirt_names.SHADES or 1
+end
+
+-- A shade fitted to the shades a kind of mark has.
+function dirt_names.fit_shade(kind, shade)
+  return math.max(dirt_names.faintest(kind), math.min(shade, dirt_names.SHADES))
+end
 
 -- Footprint colours. Each planet's dirt has its own; a planet not listed here gets DEFAULT_COLOUR.
 dirt_names.COLOURS = { "brown", "ash", "snow", "fulgora" }
@@ -45,7 +60,7 @@ end
 function dirt_names.shades(kind)
   local shades = {}
   for _, colour in ipairs(dirt_names.COLOURS) do
-    for shade = 1, dirt_names.SHADES do
+    for shade = dirt_names.faintest(kind), dirt_names.SHADES do
       for _, direction in ipairs(dirt_names.DIRECTIONS) do
         shades[dirt_names.name(kind, colour, shade, direction)] = shade
       end

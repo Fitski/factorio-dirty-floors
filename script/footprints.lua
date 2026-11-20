@@ -42,17 +42,19 @@ end
 
 -- Fits a waiting print to the decoratives this version of the mod has, so that placing it cannot fail. A print
 -- written down by an older version, still waiting in a save, may name a shade, colour or mark that is gone: its
--- shade falls back to the darkest there is, its colour to the default, and a print whose mark or direction is
--- gone, or that has no shade, is not placed (returns false). A print from a save made before colours or before
--- vehicles has no colour or mark: it takes the default colour and the player's footprint.
+-- shade is fitted to the shades its mark has (above the darkest: the darkest; a heavy mark has only the full shade),
+-- its colour falls back to the default, and a print whose mark or direction is gone, or that has no shade, is not
+-- placed (returns false). A print from a save made before colours or before vehicles has no colour or mark: it takes
+-- the default colour and the player's footprint.
 local function mend(p)
   if type(p.direction) ~= "string" or type(p.shade) ~= "number" then return false end
   p.mark = p.mark or "player"
-  if not (p.colour and PRINT_SHADES[dirt_names.name(p.mark, p.colour, 1, p.direction)]) then
+  local darkest = dirt_names.SHADES
+  if not (p.colour and PRINT_SHADES[dirt_names.name(p.mark, p.colour, darkest, p.direction)]) then
     p.colour = dirt_names.DEFAULT_COLOUR
   end
-  if not PRINT_SHADES[dirt_names.name(p.mark, p.colour, 1, p.direction)] then return false end
-  p.shade = math.min(p.shade, dirt_names.SHADES)
+  if not PRINT_SHADES[dirt_names.name(p.mark, p.colour, darkest, p.direction)] then return false end
+  p.shade = dirt_names.fit_shade(p.mark, p.shade)
   return true
 end
 
@@ -106,8 +108,9 @@ end
 
 -- One step of a walker onto tile (x, y): its dirt counter steps, and the print it leaves, if any, waits on the
 -- work budget. `walker` and `key` name the walker's dirt counter (dirty-feet.lua); `mark` is the kind of
--- print (dirt_names.MARKS); `direction` the way the print points; `reach` how many times the footprint
--- distance the walker's trail is. A tile no walker can stand on is no step.
+-- print (dirt_names.MARKS), or nil for a body whose prints land under its legs instead (footprints.leg_landed);
+-- `direction` the way the print points; `reach` how many times the footprint distance the walker's trail is. A tile
+-- no walker can stand on is no step.
 local function step(walker, key, mark, surface, x, y, direction, reach, every)
   local tile_name = surface.get_tile(x, y).name
   local paved = paved_floors.is_paved(tile_name)
@@ -115,13 +118,14 @@ local function step(walker, key, mark, surface, x, y, direction, reach, every)
   local distance = settings.global[names.setting_footprint_distance].value * reach
 
   -- Only dirty feet read the floor's decoratives: clean feet leave a print as it is. A print still waiting on the
-  -- work budget is not on the floor yet, so it does not count.
-  local on_print = paved and feet.dirt(walker, key) > 0 and holds_print(surface, x, y)
+  -- work budget is not on the floor yet, so it does not count. A body that prints under its legs (no `mark`) leaves
+  -- no print here, so a print under it keeps no dirt on: its feet lose dirt on every paved step.
+  local on_print = mark and paved and feet.dirt(walker, key) > 0 and holds_print(surface, x, y)
   -- The feet touch the floor whether or not the print can land, so the step always counts.
   local colour_here = not paved and planet_colour(surface) or nil
   local shade, colour, paved_steps =
     feet.step(walker, key, paved, distance, colour_here, feet.DIRT_PER_STEP * reach, on_print)
-  if not shade then return end
+  if not (shade and mark) then return end
   -- The first paved step after natural ground always prints; then every `every`-th one. A step onto a print
   -- always turns it the way this walker goes.
   if not on_print and (paved_steps - 1) % (every or 1) ~= 0 then return end
@@ -179,9 +183,30 @@ end
 footprints.VEHICLE_REACH = 2
 
 -- A vehicle went from tile (x0, y0) to tile (x1, y1) of `surface` since its last look. Its dirt counter is keyed
--- by its unit_number.
+-- by its unit_number. A legged vehicle (`mark` nil) leaves no print here: its body's steps only make its feet dirty
+-- and clean, and its prints land under its legs (footprints.leg_landed).
 function footprints.vehicle_moved(unit_number, mark, surface, x0, y0, x1, y1)
   walk_line("vehicle", unit_number, mark, surface, x0, y0, x1, y1, footprints.VEHICLE_REACH)
+end
+
+-- A legged vehicle's foot landed on tile (x, y) of `surface`: while the vehicle's feet are dirty, a print of `mark`
+-- at their shade, pointing `direction`, when the tile is a paved floor. The landing takes no dirt off: the body's
+-- steps do (footprints.vehicle_moved), so the trail is as long as before the prints went under the legs.
+function footprints.leg_landed(unit_number, mark, surface, x, y, direction)
+  local distance = settings.global[names.setting_footprint_distance].value * footprints.VEHICLE_REACH
+  local shade, colour = feet.shade("vehicle", unit_number, distance)
+  if not shade then return end
+  if not paved_floors.is_paved(surface.get_tile(x, y).name) then return end
+  budget.add({
+    kind = PRINT,
+    mark = mark,
+    surface = surface,
+    x = x,
+    y = y,
+    shade = shade,
+    colour = colour,
+    direction = direction,
+  })
 end
 
 -- An enemy's trail is as long as a player's.
@@ -202,9 +227,9 @@ function footprints.enemy_moved(unit_number, mark, surface, x0, y0, x1, y1)
   feet.step("enemy", unit_number, false, distance, planet_colour(surface), feet.DIRT_PER_STEP * reach * steps)
 end
 
--- A demolisher's track: one tile of the band, at the full shade (SHADES), when the tile is a paved floor. The
--- track comes from a dragged body, not dirty feet, so no dirt counter is kept and it never fades out; over an older
--- print it still lands at the full shade (`track`).
+-- A heavy footprint: a demolisher's track (one tile of the band) or a legged pentapod's foot, at the full shade
+-- (SHADES), when the tile is a paved floor. It comes from weight, not dirty feet, so no dirt counter is kept and it
+-- never fades out; over an older print it still lands at the full shade (`track`).
 local function track(mark, surface, x, y, direction, colour)
   if not paved_floors.is_paved(surface.get_tile(x, y).name) then return end
   budget.add({
@@ -251,6 +276,12 @@ function footprints.body_moved(mark, surface, x0, y0, x1, y1, width)
   end
 end
 
+-- A heavy walker's foot pressed tile (x, y) of `surface`: a heavy footprint of `mark` there, pointing `direction`, in
+-- the colour of the surface's planet.
+function footprints.heavy_step(mark, surface, x, y, direction)
+  track(mark, surface, x, y, direction, planet_colour(surface))
+end
+
 -- Whether waiting dirt (a print, a tint) can still land on tile (x, y): the tile may have changed since the dirt
 -- was written down. The surface may be gone, the floor mined, or a building placed on it.
 function footprints.can_land(surface, x, y)
@@ -264,7 +295,8 @@ end
 -- and way, as create_decoratives would keep both, or merge one of the same name into a higher amount ("merge
 -- decoratives of the same type that already exist", LuaSurface, doc-html). A tile holding two prints (a save
 -- made before this rule) keeps the darker shade. A tile stepped on twice in one batch is handled in the batch, as
--- the floor does not hold the first print yet. A demolisher's track lands at its own full shade.
+-- the floor does not hold the first print yet. A heavy footprint lands at its own full shade. The shade is fitted to
+-- the mark that lands, so a heavy mark is always at its full shade.
 function footprints.place(prints)
   local by_surface = {} -- surface index -> { surface = LuaSurface, prints = { tile entry, ... } }
   local placing = {} -- "surface,x,y" -> tile entry: the print this batch puts on the tile
@@ -295,7 +327,7 @@ function footprints.place(prints)
     local decoratives = {}
     for i, entry in ipairs(group.prints) do
       decoratives[i] = {
-        name = dirt_names.name(entry.mark, entry.colour, entry.shade, entry.direction),
+        name = dirt_names.name(entry.mark, entry.colour, dirt_names.fit_shade(entry.mark, entry.shade), entry.direction),
         position = { x = entry.x, y = entry.y },
         amount = 1,
       }

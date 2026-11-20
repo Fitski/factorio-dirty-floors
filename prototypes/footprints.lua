@@ -37,13 +37,15 @@ local TINTS = {
   fulgora = { r = 0.4, g = 0.4, b = 0.42 },
 }
 -- Arrow size per kind of mark (dirt_names.MARKS), so the kinds tell apart in game.
-local SCALE = { player = 0.3, tyre = 0.45, tank = 0.6, spider = 0.2, biter = 0.38, pentapod = 0.5, demolisher = 0.7 }
+local SCALE = {
+  player = 0.3, tyre = 0.45, tank = 0.6, spider = 0.2, biter = 0.38, pentapod = 0.5, heavyfoot = 0.55, demolisher = 0.7,
+}
 -- How opaque the print is per shade, faintest first. The game blends with premultiplied alpha, so the colour is
 -- multiplied by the opacity too.
 local OPACITY = { 0.3, 0.5, 0.75, 1 }
--- How much of its colour a kind of mark keeps at every shade; the rest goes to black. The demolisher's track is
--- very dark.
-local DARKNESS = { demolisher = 0.4 }
+-- How much of its colour a kind of mark keeps at every shade; the rest goes to black. The heavy marks (the
+-- demolisher's track, the legged pentapods' foot) are very dark.
+local DARKNESS = { heavyfoot = 0.4, demolisher = 0.4 }
 
 local function arrow(which, tint, shade, scale, kept)
   local size = ARROW_SIZE[which]
@@ -57,17 +59,19 @@ local function arrow(which, tint, shade, scale, kept)
   }
 end
 
--- One print's pictures from its mark's sheet: the cells of its direction in the row of its shade. Each cell is a
--- variation the game picks from. The art carries the shade in its own alpha, so the tint gives only the colour,
--- and a mark that keeps less of its colour (`kept`) goes that much darker.
+-- One print's pictures from its mark's sheet: the cells of its direction in the row of its shade, the mark's
+-- faintest shade in the top row (a heavy mark's sheet has one row). Each cell is a variation the game picks from.
+-- The art carries the shade in its own alpha, so the tint gives only the colour, and a mark that keeps less of its
+-- colour (`kept`) goes that much darker.
 local function sheet_pictures(kind, layout, tint, shade, direction_index, kept)
+  local row = shade - dirt_names.faintest(kind)
   return {
     sheet = {
       filename = SHEETS .. kind .. ".png",
       width = layout.width,
       height = layout.height,
       x = (direction_index - 1) * layout.variations * layout.width,
-      y = (shade - 1) * layout.height,
+      y = row * layout.height,
       variation_count = layout.variations,
       line_length = layout.variations,
       scale = SHEET_SCALE,
@@ -84,7 +88,8 @@ local function arrow_pictures(direction, tint, shade, scale, kept)
   return { { layers = layers } }
 end
 
--- The footprint decoratives of one kind of mark and colour: every shade in every direction.
+-- The footprint decoratives of one kind of mark and colour: every shade it has (a heavy mark only the full one) in
+-- every direction.
 function footprints.prototypes(kind, colour)
   assert(#OPACITY == dirt_names.SHADES, "one opacity per shade")
   local tint = assert(TINTS[colour], "no tint for colour " .. tostring(colour))
@@ -92,7 +97,7 @@ function footprints.prototypes(kind, colour)
   local kept = DARKNESS[kind] or 1
   local layout = sheets[kind]
   local list = {}
-  for shade = 1, dirt_names.SHADES do
+  for shade = dirt_names.faintest(kind), dirt_names.SHADES do
     for index, direction in ipairs(dirt_names.DIRECTIONS) do
       list[#list + 1] = {
         type = "optimized-decorative",

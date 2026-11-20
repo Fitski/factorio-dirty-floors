@@ -84,6 +84,16 @@ function feet.step(kind, key, paved, distance, colour, pickup, on_print)
   return shade, entry.colour, paved_steps
 end
 
+-- The shade and colour of a print the walker's feet leave now, without a step, or nil when they are clean. For a
+-- legged walker whose body's steps keep its dirt (footprints.leg_landed). `distance` as in feet.step.
+-- Reads only, as feet.dirt: an entry from before colours stays a number and reads as the default colour.
+function feet.shade(kind, key, distance)
+  local dirt = math.min(feet.dirt(kind, key), distance)
+  if dirt <= 0 then return nil end
+  local entry = walkers_of(kind)[key]
+  return math.ceil(dirt / distance * dirt_names.SHADES), type(entry) == "table" and entry.colour or dirt_names.DEFAULT_COLOUR
+end
+
 -- The walker is gone from the game: drop its entry.
 function feet.forget(kind, key)
   local walkers = walkers_of(kind)

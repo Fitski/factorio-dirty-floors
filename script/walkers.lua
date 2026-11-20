@@ -82,13 +82,14 @@ function walkers.vehicle_mark(entity)
 end
 
 -- The enemies that leave prints, by entity type and the mod that created their prototype: the base game's
--- units (its biters and spitters) leave biter prints; Space Age's units and spider-units (Gleba's wrigglers,
--- stompers and strafers) pentapod prints, and its segmented units (Vulcanus' demolishers) the demolisher track.
+-- units (its biters and spitters) leave biter prints; Space Age's units (Gleba's wrigglers) pentapod prints, its
+-- spider-units (the stompers and strafers) heavy footprints under each foot, and its segmented units (Vulcanus'
+-- demolishers) the demolisher track.
 -- Another mod's enemies leave nothing for now, with no list of mods: the game names each prototype's creator
 -- (`prototypes.get_history`, PrototypeHistory).
 local ENEMY_MARKS = {
   ["unit"] = { ["base"] = "biter", ["space-age"] = "pentapod" },
-  ["spider-unit"] = { ["space-age"] = "pentapod" },
+  ["spider-unit"] = { ["space-age"] = "heavyfoot" },
   ["segmented-unit"] = { ["space-age"] = "demolisher" },
 }
 local enemy_marks = {} -- prototype name -> its mark, or false; read once per name, as prototypes stay fixed
@@ -105,7 +106,7 @@ local function enemy_grounded(prototype)
   return false
 end
 
--- The prints an enemy leaves ("biter", "pentapod" or "demolisher"), or nil when it leaves none. `enemy` is a
+-- The prints an enemy leaves ("biter", "pentapod", "heavyfoot" or "demolisher"), or nil when it leaves none. `enemy` is a
 -- LuaEntity (a unit or spider-unit) or a LuaSegmentedUnit; both name their prototype. A flyer or a swimmer from
 -- another mod has no `player` layer and leaves nothing.
 function walkers.enemy_mark(enemy)
