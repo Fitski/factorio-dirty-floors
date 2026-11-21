@@ -44,8 +44,8 @@ local SCALE = {
 -- multiplied by the opacity too.
 local OPACITY = { 0.3, 0.5, 0.75, 1 }
 -- How much of its colour a kind of mark keeps at every shade; the rest goes to black. The heavy marks (the
--- demolisher's track, the legged pentapods' foot) are very dark.
-local DARKNESS = { heavyfoot = 0.4, demolisher = 0.4 }
+-- demolisher's track, the legged pentapods' foot) are darker, with their cracks still showing.
+local DARKNESS = { heavyfoot = 0.6, demolisher = 0.6 }
 
 local function arrow(which, tint, shade, scale, kept)
   local size = ARROW_SIZE[which]
