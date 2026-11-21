@@ -4,5 +4,5 @@
 -- pixels, 64 pixels to a tile. A mark with feet (dirt_names.FEET) has a block of shade rows per foot, the first
 -- foot's on top. A mark not listed here has no sheet yet.
 return {
-  player = { width = 58, height = 58, variations = 4 },
+  player = { width = 44, height = 44, variations = 4 },
 }
