@@ -10,6 +10,6 @@ return {
   pentapod = { width = 32, height = 32, variations = 4 },
   player = { width = 44, height = 44, variations = 4 },
   spider = { width = 38, height = 38, variations = 4 },
-  tank = { width = 140, height = 140, variations = 3 },
-  tyre = { width = 154, height = 154, variations = 3 },
+  tank = { width = 156, height = 156, variations = 3 },
+  tyre = { width = 168, height = 168, variations = 3 },
 }
