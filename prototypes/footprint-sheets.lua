@@ -5,4 +5,5 @@
 -- foot's on top. A mark not listed here has no sheet yet.
 return {
   player = { width = 44, height = 44, variations = 4 },
+  tyre = { width = 154, height = 154, variations = 3 },
 }
