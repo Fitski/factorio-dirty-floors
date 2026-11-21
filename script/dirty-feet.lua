@@ -22,7 +22,7 @@ local dirt_names = require("shared.dirt-names")
 
 local feet = {}
 
--- Dirt picked up per step on natural ground: at the default footprint distance (16), 8 steps on natural ground
+-- Dirt picked up per step on natural ground: at the default footprint distance (32), 16 steps on natural ground
 -- make the feet as dirty as they get.
 feet.DIRT_PER_STEP = 2
 
