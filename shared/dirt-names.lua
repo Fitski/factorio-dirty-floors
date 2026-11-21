@@ -29,6 +29,11 @@ function dirt_names.fit_shade(kind, shade)
   return math.max(dirt_names.faintest(kind), math.min(shade, dirt_names.SHADES))
 end
 
+-- The feet a kind of mark alternates between, in the order a trail starts with: each print is one foot's, the next
+-- print the other's. Only the engineer's prints have feet, a left and a right boot; a mark not listed here has one
+-- print for every step.
+dirt_names.FEET = { player = { "left", "right" } }
+
 -- Footprint colours. Each planet's dirt has its own; a planet not listed here gets DEFAULT_COLOUR.
 dirt_names.COLOURS = { "brown", "ash", "snow", "fulgora" }
 dirt_names.DEFAULT_COLOUR = "brown"
@@ -51,18 +56,22 @@ function dirt_names.colour_of_planet(planet_name)
   return PLANET_COLOURS[planet_name] or dirt_names.DEFAULT_COLOUR
 end
 
--- The decorative for one footprint, e.g. "dirty-floors-footprint-player-brown-4-north". `kind` is one of MARKS.
-function dirt_names.name(kind, colour, shade, direction)
+-- The decorative for one footprint, e.g. "dirty-floors-footprint-tyre-brown-4-north", or with a foot (a mark in FEET)
+-- "dirty-floors-footprint-player-left-brown-4-north". `kind` is one of MARKS.
+function dirt_names.name(kind, colour, shade, direction, foot)
+  if foot then kind = kind .. "-" .. foot end
   return "dirty-floors-footprint-" .. kind .. "-" .. colour .. "-" .. shade .. "-" .. direction
 end
 
--- Every footprint of one mark kind, in all colours: name -> its shade.
+-- Every footprint of one mark kind, in all colours and, for a mark with feet, both feet: name -> its shade.
 function dirt_names.shades(kind)
   local shades = {}
-  for _, colour in ipairs(dirt_names.COLOURS) do
-    for shade = dirt_names.faintest(kind), dirt_names.SHADES do
-      for _, direction in ipairs(dirt_names.DIRECTIONS) do
-        shades[dirt_names.name(kind, colour, shade, direction)] = shade
+  for _, foot in ipairs(dirt_names.FEET[kind] or { false }) do
+    for _, colour in ipairs(dirt_names.COLOURS) do
+      for shade = dirt_names.faintest(kind), dirt_names.SHADES do
+        for _, direction in ipairs(dirt_names.DIRECTIONS) do
+          shades[dirt_names.name(kind, colour, shade, direction, foot or nil)] = shade
+        end
       end
     end
   end

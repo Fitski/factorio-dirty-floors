@@ -10,6 +10,8 @@
 -- walk order, and the print to make is written on the work budget's waiting list with where (surface, x, y)
 -- and what (shade, colour, direction), since the walker has moved on by the time it is placed. The print is
 -- placed a few ticks later, oldest first, after a fresh look at the tile.
+--
+-- The engineer's prints alternate feet: each print is the other boot's (dirt_names.FEET), per player.
 
 local names = require("shared.names")
 local dirt_names = require("shared.dirt-names")
@@ -45,15 +47,24 @@ end
 -- shade is fitted to the shades its mark has (above the darkest: the darkest; a heavy mark has only the full shade),
 -- its colour falls back to the default, and a print whose mark or direction is gone, or that has no shade, is not
 -- placed (returns false). A print from a save made before colours or before vehicles has no colour or mark: it takes
--- the default colour and the player's footprint.
+-- the default colour and the player's footprint. A print of a mark with feet that names no foot it has (a save made
+-- before feet) takes the mark's first foot; a mark without feet drops a foot.
 local function mend(p)
   if type(p.direction) ~= "string" or type(p.shade) ~= "number" then return false end
   p.mark = p.mark or "player"
+  local order = dirt_names.FEET[p.mark]
+  if order then
+    local known = false
+    for _, foot in ipairs(order) do known = known or foot == p.foot end
+    if not known then p.foot = order[1] end
+  else
+    p.foot = nil
+  end
   local darkest = dirt_names.SHADES
-  if not (p.colour and PRINT_SHADES[dirt_names.name(p.mark, p.colour, darkest, p.direction)]) then
+  if not (p.colour and PRINT_SHADES[dirt_names.name(p.mark, p.colour, darkest, p.direction, p.foot)]) then
     p.colour = dirt_names.DEFAULT_COLOUR
   end
-  if not PRINT_SHADES[dirt_names.name(p.mark, p.colour, darkest, p.direction)] then return false end
+  if not PRINT_SHADES[dirt_names.name(p.mark, p.colour, darkest, p.direction, p.foot)] then return false end
   p.shade = dirt_names.fit_shade(p.mark, p.shade)
   return true
 end
@@ -130,9 +141,11 @@ local function step(walker, key, mark, surface, x, y, direction, reach, every)
   -- always turns it the way this walker goes.
   if not on_print and (paved_steps - 1) % (every or 1) ~= 0 then return end
 
+  local order = dirt_names.FEET[mark]
   budget.add({
     kind = PRINT,
     mark = mark,
+    foot = order and feet.next_foot(walker, key, order) or nil,
     surface = surface,
     x = x,
     y = y,
@@ -319,6 +332,7 @@ function footprints.place(prints)
       -- The newest walker sets the kind of mark, the colour and the way the print points: a car over a
       -- footprint leaves a tyre mark of the footprint's shade.
       entry.mark = p.mark
+      entry.foot = p.foot
       entry.colour = p.colour
       entry.direction = p.direction
     end
@@ -327,7 +341,8 @@ function footprints.place(prints)
     local decoratives = {}
     for i, entry in ipairs(group.prints) do
       decoratives[i] = {
-        name = dirt_names.name(entry.mark, entry.colour, dirt_names.fit_shade(entry.mark, entry.shade), entry.direction),
+        name = dirt_names.name(entry.mark, entry.colour, dirt_names.fit_shade(entry.mark, entry.shade), entry.direction,
+          entry.foot),
         position = { x = entry.x, y = entry.y },
         amount = 1,
       }

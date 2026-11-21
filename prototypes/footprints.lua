@@ -6,7 +6,7 @@
 --
 -- A mark with a sprite sheet (graphics/footprints/<mark>.png, laid out in prototypes/footprint-sheets.lua) draws
 -- every print from it: grey art with its own alpha per shade, tinted per planet colour, so the colours share one
--- picture.
+-- picture. A mark with feet (dirt_names.FEET) has a print per foot, each drawn from its foot's rows.
 --
 -- PLACEHOLDER ART for a mark with no sheet yet: the game's orange hint arrows (`__core__/graphics/arrows/`),
 -- tinted per colour; a diagonal is two arrows on top of each other. Each kind of mark has its own arrow size, as
@@ -60,11 +60,13 @@ local function arrow(which, tint, shade, scale, kept)
 end
 
 -- One print's pictures from its mark's sheet: the cells of its direction in the row of its shade, the mark's
--- faintest shade in the top row (a heavy mark's sheet has one row). Each cell is a variation the game picks from.
--- The art carries the shade in its own alpha, so the tint gives only the colour, and a mark that keeps less of its
--- colour (`kept`) goes that much darker.
-local function sheet_pictures(kind, layout, tint, shade, direction_index, kept)
-  local row = shade - dirt_names.faintest(kind)
+-- faintest shade in the top row (a heavy mark's sheet has one row). A mark with feet has a block of shade rows per
+-- foot, the first foot's on top (`foot_index`). Each cell is a variation the game picks from. The art carries the
+-- shade in its own alpha, so the tint gives only the colour, and a mark that keeps less of its colour (`kept`) goes
+-- that much darker.
+local function sheet_pictures(kind, layout, tint, shade, direction_index, kept, foot_index)
+  local faintest = dirt_names.faintest(kind)
+  local row = (foot_index - 1) * (dirt_names.SHADES - faintest + 1) + shade - faintest
   return {
     sheet = {
       filename = SHEETS .. kind .. ".png",
@@ -89,7 +91,7 @@ local function arrow_pictures(direction, tint, shade, scale, kept)
 end
 
 -- The footprint decoratives of one kind of mark and colour: every shade it has (a heavy mark only the full one) in
--- every direction.
+-- every direction, for each of its feet. A mark with feet and no sheet yet draws both feet with the same arrows.
 function footprints.prototypes(kind, colour)
   assert(#OPACITY == dirt_names.SHADES, "one opacity per shade")
   local tint = assert(TINTS[colour], "no tint for colour " .. tostring(colour))
@@ -97,16 +99,18 @@ function footprints.prototypes(kind, colour)
   local kept = DARKNESS[kind] or 1
   local layout = sheets[kind]
   local list = {}
-  for shade = dirt_names.faintest(kind), dirt_names.SHADES do
-    for index, direction in ipairs(dirt_names.DIRECTIONS) do
-      list[#list + 1] = {
-        type = "optimized-decorative",
-        name = dirt_names.name(kind, colour, shade, direction),
-        -- Above the ground and the floor's own decals, below belts (RenderLayer, doc-html).
-        render_layer = "decorative",
-        pictures = layout and sheet_pictures(kind, layout, tint, shade, index, kept)
-          or arrow_pictures(direction, tint, shade, scale, kept),
-      }
+  for foot_index, foot in ipairs(dirt_names.FEET[kind] or { false }) do
+    for shade = dirt_names.faintest(kind), dirt_names.SHADES do
+      for index, direction in ipairs(dirt_names.DIRECTIONS) do
+        list[#list + 1] = {
+          type = "optimized-decorative",
+          name = dirt_names.name(kind, colour, shade, direction, foot or nil),
+          -- Above the ground and the floor's own decals, below belts (RenderLayer, doc-html).
+          render_layer = "decorative",
+          pictures = layout and sheet_pictures(kind, layout, tint, shade, index, kept, foot_index)
+            or arrow_pictures(direction, tint, shade, scale, kept),
+        }
+      end
     end
   end
   return list

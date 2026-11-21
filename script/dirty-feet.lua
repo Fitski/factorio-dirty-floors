@@ -14,6 +14,9 @@
 -- storage.dirty_feet[kind][key] = { dirt = number, colour = footprint colour, paved_steps = number or nil }.
 -- The kind keeps the keys apart: a player is keyed by its player_index, later walkers (cars, biters) by their
 -- unit_number, and both count from 1.
+--
+-- storage.last_foot[kind][key] = the foot of the walker's last print, for a mark whose prints alternate feet
+-- (dirt_names.FEET). Kept apart from the dirt, so a walker whose feet ran clean goes on with the other foot.
 
 local dirt_names = require("shared.dirt-names")
 
@@ -26,6 +29,7 @@ feet.DIRT_PER_STEP = 2
 -- Creates the table in `storage`. Called on a new save and when the mod is added to an old one.
 function feet.init()
   storage.dirty_feet = storage.dirty_feet or {}
+  storage.last_foot = storage.last_foot or {}
 end
 
 -- The walkers of one kind; with `create`, made when missing.
@@ -94,10 +98,30 @@ function feet.shade(kind, key, distance)
   return math.ceil(dirt / distance * dirt_names.SHADES), type(entry) == "table" and entry.colour or dirt_names.DEFAULT_COLOUR
 end
 
--- The walker is gone from the game: drop its entry.
+-- The foot that leaves a walker's next print, for a mark whose prints alternate between the feet in `order`
+-- (dirt_names.FEET): the one after the foot of its last print, the first one at its first print. Each call is a print.
+-- The list is made when missing, as a save made before feet has none.
+function feet.next_foot(kind, key, order)
+  storage.last_foot = storage.last_foot or {}
+  local walkers = storage.last_foot[kind]
+  if not walkers then
+    walkers = {}
+    storage.last_foot[kind] = walkers
+  end
+  local last, foot = walkers[key], order[1]
+  for i, f in ipairs(order) do
+    if f == last then foot = order[i % #order + 1] end
+  end
+  walkers[key] = foot
+  return foot
+end
+
+-- The walker is gone from the game: drop its entry and its last foot.
 function feet.forget(kind, key)
   local walkers = walkers_of(kind)
   if walkers then walkers[key] = nil end
+  local feet_of = storage.last_foot and storage.last_foot[kind]
+  if feet_of then feet_of[key] = nil end
 end
 
 -- How dirty a walker's feet are now; 0 when clean. Reads only: an entry from before colours stays a number.
