@@ -100,8 +100,8 @@ local function take_prints(surface, x, y)
 end
 
 -- The footprint colour of dirt picked up on this surface's planet.
--- Kept in `storage` per surface index, as every player shares it, and dropped every minute (footprints.tick) and when
--- a surface is deleted or cleared: a mod may tie a surface to another planet (LuaPlanet::associate_surface) with no
+-- Kept in `storage` per surface index, as every player shares it, and dropped every minute (footprints.tick), when
+-- a surface is deleted or cleared, and when the mod list changes: a mod may tie a surface to another planet (LuaPlanet::associate_surface) with no
 -- event. Reading the planet builds an object, which costs more than the rest of an enemy's look far from a floor.
 local function planet_colour(surface)
   local kept = storage.planet_colours
@@ -127,8 +127,9 @@ function footprints.tick(tick)
   if tick % footprints.READ_PLANET_AGAIN == 0 then storage.planet_colours = nil end
 end
 
--- A surface was deleted or cleared: its index may come back with another planet.
-function footprints.surface_gone()
+-- A surface was deleted or cleared (its index may come back with another planet), or the mod list changed (a
+-- planet's colour may have changed): the kept colours are dropped.
+function footprints.forget_planets()
   storage.planet_colours = nil
 end
 

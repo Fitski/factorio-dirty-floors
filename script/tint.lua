@@ -45,13 +45,13 @@ tint.FULL_TICKS = 2 * 60 * 60 * 60
 -- with the darkenings owed since the last cost less. The most visits in one tick.
 tint.LOOK_EVERY = 1200
 tint.LOOKS_PER_TICK = 2
--- Darkenings the whole map gains per tick, and the most it saves up: enough for the visits a long gap between them
--- owes. A visit's darkenings wait on the work budget, which places at most its PER_TICK jobs a tick, so a big one is
--- spread over a few ticks.
+-- Darkenings the whole map gains per tick, and the most it saves up: enough for what a chunk owes between two visits.
+-- A visit's darkenings wait on the work budget, which does at most budget.PER_TICK jobs a tick, so a big visit is
+-- spread over a few ticks and the prints written after it wait that long.
 tint.PER_TICK = 4
-tint.SAVED_MAX = 256
+tint.SAVED_MAX = 128
 -- The most darkenings one chunk owes; more are dropped.
-tint.MAX_OWED = 256
+tint.MAX_OWED = 128
 -- Chunks counted per tick while the list is made.
 tint.COUNT_PER_TICK = 4
 

@@ -55,7 +55,7 @@ enemies.IDLE_TICKS = 3600
 enemies.MAX_FILL = 32
 -- The enemy work per tick: each look costs LOOK_WORK, each tile read on the way 1, and a legged enemy's search for
 -- its legs LEG_WORK plus 1 for each foot that landed (its tile is read). A look starts only while work is left, so a
--- tick may go over by one look.
+-- tick may go over by one look; the next tick's work is that much less.
 enemies.WORK_PER_TICK = 60
 enemies.LOOK_WORK = 1
 enemies.LEG_WORK = 4
@@ -156,14 +156,14 @@ local function feet_look(s, entry, entity, surface, position, tick)
   end)
 end
 
--- One look at one enemy. Returns false when it leaves the list: gone from the game, or the setting is off; and
--- followed.STOP, without a look, when the tick's work is spent.
+-- One look at one enemy. Returns false when it leaves the list: gone from the game, or the setting is off (neither
+-- costs work); and followed.STOP, without a look, when the tick's work is spent.
 local function look_at(entry, tick, on, s)
   if not on then return false end
-  if work_left <= 0 then return followed.STOP end
-  work_left = work_left - enemies.LOOK_WORK
   local entity = entry.entity
   if not entity.valid then return false end
+  if work_left <= 0 then return followed.STOP end
+  work_left = work_left - enemies.LOOK_WORK
   local position = entity.position
   local x, y = math.floor(position.x), math.floor(position.y)
   local legged = entry.mark == LEGGED
@@ -218,7 +218,7 @@ function enemies.look(tick)
   if tick % enemies.LEGS_KEPT == 0 and next(s.legs) then legs.forget_older(s.legs, tick - enemies.LEGS_KEPT) end
   if #s.list == 0 then return end
   local on = mod_settings.get(names.setting_enemy_prints)
-  work_left = enemies.WORK_PER_TICK
+  work_left = enemies.WORK_PER_TICK + math.min(work_left, 0)
   followed.look(s, enemies.LOOK_EVERY, enemies.LOOKS_PER_TICK, look_at, gone, tick, on, s)
 end
 

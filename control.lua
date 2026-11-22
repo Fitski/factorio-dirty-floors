@@ -42,6 +42,7 @@ script.on_configuration_changed(function()
   init()
   paved_areas.reset()
   tint.recount()
+  footprints.forget_planets()
 end)
 
 -- Every handler runs through cost.measure, so the cost check times all the mod's work.
@@ -112,7 +113,7 @@ for _, id in ipairs({ defines.events.on_surface_deleted, defines.events.on_surfa
     cost.measure(function()
       paved_areas.surface_gone(event)
       tint.surface_gone(event)
-      footprints.surface_gone()
+      footprints.forget_planets()
     end)
   end)
 end
