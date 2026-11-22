@@ -25,6 +25,7 @@
 -- looked at for LEGS_KEPT ticks is dropped.
 
 local names = require("shared.names")
+local mod_settings = require("script.mod-settings")
 local dirt_names = require("shared.dirt-names")
 local walkers = require("script.walkers")
 local feet = require("script.dirty-feet")
@@ -88,7 +89,7 @@ end
 -- and strafers) are found; the units are skipped, as their own event already brought them. A spider-unit that joins
 -- a party already on its way is not found. With the setting off the members are not read.
 function enemies.group_gathered(event)
-  if not settings.global[names.setting_enemy_prints].value then return end
+  if not mod_settings.get(names.setting_enemy_prints) then return end
   local group = event.group
   if not (group and group.valid) then return end
   for _, member in pairs(group.members) do
@@ -99,7 +100,7 @@ end
 -- Puts one enemy on the list, at `tick`.
 function enemies.add(entity, tick)
   if not (entity and entity.valid) then return end
-  if not settings.global[names.setting_enemy_prints].value then return end
+  if not mod_settings.get(names.setting_enemy_prints) then return end
   local s = state()
   local unit_number = entity.unit_number
   if not unit_number or followed.has(s, unit_number) then return end
@@ -196,7 +197,7 @@ function enemies.look(tick)
   local s = state()
   if tick % enemies.LEGS_KEPT == 0 and next(s.legs) then legs.forget_older(s.legs, tick - enemies.LEGS_KEPT) end
   if #s.list == 0 then return end
-  local on = settings.global[names.setting_enemy_prints].value
+  local on = mod_settings.get(names.setting_enemy_prints)
   followed.look(s, enemies.LOOK_EVERY, enemies.LOOKS_PER_TICK, look_at, gone, tick, on, s)
 end
 

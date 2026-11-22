@@ -16,6 +16,7 @@
 -- to another surface (a clone is a new unit), so the entry keeps none.
 
 local names = require("shared.names")
+local mod_settings = require("script.mod-settings")
 local walkers = require("script.walkers")
 local footprints = require("script.footprints")
 local followed = require("script.followed")
@@ -149,7 +150,7 @@ end
 function demolishers.look()
   local s = state()
   if #s.list == 0 then return end
-  local on = settings.global[names.setting_enemy_prints].value
+  local on = mod_settings.get(names.setting_enemy_prints)
   followed.look(s, demolishers.LOOK_EVERY, demolishers.LOOKS_PER_TICK, look_at, gone, on,
     defines.segmented_unit_activity_mode.asleep)
 end

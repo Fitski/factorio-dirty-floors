@@ -21,6 +21,7 @@
 -- up, to_count = { { surface_index, cx, cy }, ... } or nil, counted = how many of to_count are done }.
 
 local names = require("shared.names")
+local mod_settings = require("script.mod-settings")
 local dirt_names = require("shared.dirt-names")
 local paved_floors = require("script.paved-floors")
 local footprints = require("script.footprints")
@@ -53,9 +54,6 @@ tint.COUNT_PER_TICK = 4
 local JOB = "tint"
 local RATE = CHUNK * CHUNK * SHADES / tint.FULL_TICKS -- darkenings per tick at the darkest pollution, speed 100%
 local TINT_LEVELS = dirt_names.tint_levels() -- every tint name -> its shade
-local TINT_NAMES = {}
-for name in pairs(TINT_LEVELS) do TINT_NAMES[#TINT_NAMES + 1] = name end
-table.sort(TINT_NAMES)
 
 -- Every generated chunk of every surface, to be counted in turn.
 local function count_all(s)
@@ -180,20 +178,23 @@ function tint.look(tick)
   s.allowance = math.min(s.allowance + tint.PER_TICK, tint.SAVED_MAX)
   if s.to_count then count_some(s) end
   if #s.chunks.list == 0 then return end
-  local speed = settings.global[names.setting_tint_speed].value
-  local mark = game.map_settings.pollution.expected_max_per_chunk
+  local speed = mod_settings.get(names.setting_tint_speed)
+  local mark = mod_settings.pollution_mark(tick)
   followed.look(s.chunks, tint.LOOK_EVERY, tint.LOOKS_PER_TICK, visit, gone, tick, s, speed, mark * tint.START,
     mark * tint.DARKEST)
 end
 
 -- The tint on tile (x, y): its decorative's name and shade, or nil and 0. A second tint on the tile (none is ever
--- placed) is removed.
+-- placed) is removed. The tile is searched without a name filter and the names looked up here: a filter costs
+-- more than the few decoratives a tile holds.
 local function tint_on(surface, x, y)
   local name, shade = nil, 0
-  for _, found in ipairs(surface.find_decoratives_filtered({ position = { x = x, y = y }, name = TINT_NAMES })) do
+  for _, found in ipairs(surface.find_decoratives_filtered({ position = { x = x, y = y } })) do
     local found_name = found.decorative.name
     local found_shade = TINT_LEVELS[found_name]
-    if found_shade > shade then
+    if not found_shade then
+      -- A print or the map's own decorative: not a tint.
+    elseif found_shade > shade then
       if name then surface.destroy_decoratives({ position = { x = x, y = y }, name = name }) end
       name, shade = found_name, found_shade
     elseif found_name ~= name then

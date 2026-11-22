@@ -14,6 +14,7 @@
 -- The engineer's prints alternate feet: each print is the other boot's (dirt_names.FEET), per player.
 
 local names = require("shared.names")
+local mod_settings = require("script.mod-settings")
 local dirt_names = require("shared.dirt-names")
 local paved_floors = require("script.paved-floors")
 local paved_areas = require("script.paved-areas")
@@ -126,7 +127,7 @@ local function step(walker, key, mark, surface, x, y, direction, reach, every)
   local tile_name = surface.get_tile(x, y).name
   local paved = paved_floors.is_paved(tile_name)
   if not paved and not can_stand(tile_name) then return end
-  local distance = settings.global[names.setting_footprint_distance].value * reach
+  local distance = mod_settings.get(names.setting_footprint_distance) * reach
 
   -- Only dirty feet read the floor's decoratives: clean feet leave a print as it is. A print still waiting on the
   -- work budget is not on the floor yet, so it does not count. A body that prints under its legs (no `mark`) leaves
@@ -183,7 +184,7 @@ footprints.WALKER_PRINT_EVERY = 2
 
 -- A player stepped onto a new tile (on_player_changed_position).
 function footprints.player_moved(player)
-  if not settings.global[names.setting_player_footprints].value then return end
+  if not mod_settings.get(names.setting_player_footprints) then return end
   local body = walkers.player_body(player)
   if not body then return end
   local x, y = math.floor(body.position.x), math.floor(body.position.y)
@@ -206,7 +207,7 @@ end
 -- at their shade, pointing `direction`, when the tile is a paved floor. The landing takes no dirt off: the body's
 -- steps do (footprints.vehicle_moved), so the trail is as long as before the prints went under the legs.
 function footprints.leg_landed(unit_number, mark, surface, x, y, direction)
-  local distance = settings.global[names.setting_footprint_distance].value * footprints.VEHICLE_REACH
+  local distance = mod_settings.get(names.setting_footprint_distance) * footprints.VEHICLE_REACH
   local shade, colour = feet.shade("vehicle", unit_number, distance)
   if not shade then return end
   if not paved_floors.is_paved(surface.get_tile(x, y).name) then return end
@@ -235,7 +236,7 @@ function footprints.enemy_moved(unit_number, mark, surface, x0, y0, x1, y1)
     return
   end
   -- All the steps at once: each adds the same dirt up to the same cap, so one step with their sum is the same.
-  local distance = settings.global[names.setting_footprint_distance].value * reach
+  local distance = mod_settings.get(names.setting_footprint_distance) * reach
   local steps = math.max(math.abs(x1 - x0), math.abs(y1 - y0))
   feet.step("enemy", unit_number, false, distance, planet_colour(surface), feet.DIRT_PER_STEP * reach * steps)
 end

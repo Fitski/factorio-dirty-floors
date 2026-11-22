@@ -11,6 +11,7 @@ local paved_areas = require("script.paved-areas")
 local tint = require("script.tint")
 local walkers = require("script.walkers")
 local cost = require("script.cost-check")
+local mod_settings = require("script.mod-settings")
 
 -- Startup: read the paved floor list the load stage wrote.
 paved.load()
@@ -47,6 +48,8 @@ end)
 script.on_event(defines.events.on_player_changed_position, function(event)
   cost.measure(footprints.player_moved, game.get_player(event.player_index))
 end)
+
+script.on_event(defines.events.on_runtime_mod_setting_changed, mod_settings.changed)
 
 script.on_event(defines.events.on_player_removed, function(event)
   cost.measure(function() feet.forget("player", event.player_index) end)
@@ -129,6 +132,7 @@ local function tick_work(tick)
   budget.run()
 end
 script.on_event(defines.events.on_tick, function(event)
+  mod_settings.tick(event.tick)
   cost.measure(tick_work, event.tick)
   cost.tick()
 end)

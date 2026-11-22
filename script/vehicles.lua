@@ -22,6 +22,7 @@
 -- position at the last look, heading = the way it last went, legs = what is seen of its legs (script/legs.lua) }.
 
 local names = require("shared.names")
+local mod_settings = require("script.mod-settings")
 local walkers = require("script.walkers")
 local feet = require("script.dirty-feet")
 local footprints = require("script.footprints")
@@ -135,7 +136,7 @@ end
 -- One tick's look at one group of vehicles (on_tick).
 function vehicles.look(tick)
   local group = groups()[tick % vehicles.LOOK_EVERY + 1]
-  local on = settings.global[names.setting_vehicle_marks].value
+  local on = mod_settings.get(names.setting_vehicle_marks)
   for unit_number, seen in pairs(group) do
     local entity = seen.entity
     if not entity.valid then
