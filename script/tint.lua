@@ -38,8 +38,8 @@ local SHADES = dirt_names.TINT_SHADES
 tint.START = 1
 tint.DARKEST = 10
 -- At the darkest pollution and speed 100%, a fully paved chunk gets CHUNK x CHUNK x SHADES darkenings in this many
--- ticks: about an hour to its darkest.
-tint.FULL_TICKS = 60 * 60 * 60
+-- ticks: about two hours to its darkest.
+tint.FULL_TICKS = 2 * 60 * 60 * 60
 -- Ticks between two visits to one chunk while the list is short (20 seconds). The first game calls in a tick cost
 -- the most, so a visit and its batch of darkenings cost about the same for one darkening as for twenty: rare visits
 -- with the darkenings owed since the last cost less. The most visits in one tick.
