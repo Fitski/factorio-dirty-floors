@@ -25,12 +25,12 @@ data:extend({
     order = "a-c",
   },
   {
-    -- How many paved tiles a walker (a player, a vehicle or an enemy) with the dirtiest feet leaves footprints on. 32 by
+    -- How many paved tiles a walker (a player, a vehicle or an enemy) with the dirtiest feet leaves footprints on. 12 by
     -- default, set in play tests; up to 64.
     type = "int-setting",
     name = names.setting_footprint_distance,
     setting_type = "runtime-global",
-    default_value = 32,
+    default_value = 12,
     minimum_value = 1,
     maximum_value = 64,
     order = "b-a",
