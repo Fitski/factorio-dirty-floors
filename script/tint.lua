@@ -40,14 +40,18 @@ tint.DARKEST = 10
 -- At the darkest pollution and speed 100%, a fully paved chunk gets CHUNK x CHUNK x SHADES darkenings in this many
 -- ticks: about an hour to its darkest.
 tint.FULL_TICKS = 60 * 60 * 60
--- Ticks between two visits to one chunk while the list is short; the most visits in one tick.
-tint.LOOK_EVERY = 60
+-- Ticks between two visits to one chunk while the list is short (20 seconds). The first game calls in a tick cost
+-- the most, so a visit and its batch of darkenings cost about the same for one darkening as for twenty: rare visits
+-- with the darkenings owed since the last cost less. The most visits in one tick.
+tint.LOOK_EVERY = 1200
 tint.LOOKS_PER_TICK = 2
--- Darkenings the whole map gains per tick, and the most it saves up.
+-- Darkenings the whole map gains per tick, and the most it saves up: enough for the visits a long gap between them
+-- owes. A visit's darkenings wait on the work budget, which places at most its PER_TICK jobs a tick, so a big one is
+-- spread over a few ticks.
 tint.PER_TICK = 4
-tint.SAVED_MAX = 64
+tint.SAVED_MAX = 256
 -- The most darkenings one chunk owes; more are dropped.
-tint.MAX_OWED = 32
+tint.MAX_OWED = 256
 -- Chunks counted per tick while the list is made.
 tint.COUNT_PER_TICK = 4
 
@@ -100,14 +104,15 @@ local function tile_key(surface_index, x, y)
   return surface_index .. ":" .. x .. "," .. y
 end
 
-local function add_chunk(s, surface, cx, cy)
+-- A chunk joins the list at `tick`: its first visit owes the darkenings since then.
+local function add_chunk(s, surface, cx, cy, tick)
   local key = chunk_key(surface.index, cx, cy)
   if followed.has(s.chunks, key) then return end
-  followed.add(s.chunks, { key = key, surface = surface, x = cx, y = cy, owed = 0 })
+  followed.add(s.chunks, { key = key, surface = surface, x = cx, y = cy, owed = 0, last = tick })
 end
 
 -- Counts up to COUNT_PER_TICK of the chunks still to count; one that holds paved floor joins the list.
-local function count_some(s)
+local function count_some(s, tick)
   local list = s.to_count
   for _ = 1, tint.COUNT_PER_TICK do
     local c = list[s.counted + 1]
@@ -125,7 +130,7 @@ local function count_some(s)
         name = paved_floors.names(),
         limit = 1,
       }) > 0
-      if paved then add_chunk(s, surface, c[2], c[3]) end
+      if paved then add_chunk(s, surface, c[2], c[3], tick) end
     end
   end
 end
@@ -176,7 +181,7 @@ local function gone() end
 function tint.look(tick)
   local s = state()
   s.allowance = math.min(s.allowance + tint.PER_TICK, tint.SAVED_MAX)
-  if s.to_count then count_some(s) end
+  if s.to_count then count_some(s, tick) end
   if #s.chunks.list == 0 then return end
   local speed = mod_settings.get(names.setting_tint_speed)
   local mark = mod_settings.pollution_mark(tick)
@@ -269,7 +274,7 @@ function tint.tiles_placed(event)
   local built = event.tile and event.tile.name
   for _, tile in ipairs(event.tiles) do
     if paved_floors.is_paved(built or tile.name) then
-      add_chunk(s, surface, math.floor(tile.position.x / CHUNK), math.floor(tile.position.y / CHUNK))
+      add_chunk(s, surface, math.floor(tile.position.x / CHUNK), math.floor(tile.position.y / CHUNK), event.tick)
     end
   end
 end

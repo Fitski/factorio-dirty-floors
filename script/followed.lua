@@ -3,7 +3,8 @@
 -- The game raises no event when a unit moves, so the mod looks at each followed thing every few ticks. Each tick
 -- owes #list / every looks, counted in whole numbers, so a short list is looked at exactly every `every` ticks.
 -- Never more than `cap` looks happen in one tick: a long list makes the looks rarer, not the ticks heavier, and
--- the looks owed over the cap are dropped rather than carried. The entries are looked at in turn.
+-- the looks owed over the cap are dropped rather than carried. The entries are looked at in turn. A look may also
+-- end the tick's looks early (followed.STOP), when the caller's work for the tick is spent.
 --
 -- A list is a plain table kept in `storage`: { list = { entry, ... }, at = { [id] = index in list },
 -- next = index of the next look, credit = looks owed, in every-ths }. Each entry carries its id: the `unit_number`
@@ -49,8 +50,12 @@ function followed.remove_if(s, leaves)
   if s.next > #s.list then s.next = 1 end
 end
 
--- One tick's looks. `look_at(entry, ...)` does one look and returns false when the entry leaves the list;
--- `gone(entry)` then tidies up after it. The extra arguments go to `look_at` as they are.
+-- What `look_at` returns instead of looking, to end this tick's looks: the entry is looked at first next tick, and
+-- the looks still owed this tick are dropped, as those over the cap are.
+followed.STOP = "stop"
+
+-- One tick's looks. `look_at(entry, ...)` does one look and returns false when the entry leaves the list, or
+-- followed.STOP; `gone(entry)` then tidies up after one that left. The extra arguments go to `look_at` as they are.
 function followed.look(s, every, cap, look_at, gone, ...)
   local list = s.list
   if #list == 0 then return end
@@ -66,7 +71,10 @@ function followed.look(s, every, cap, look_at, gone, ...)
     if #list == 0 then break end
     if i > #list then i = 1 end
     local entry = list[i]
-    if look_at(entry, ...) then
+    local kept = look_at(entry, ...)
+    if kept == followed.STOP then
+      break
+    elseif kept then
       i = i + 1
     else
       remove(s, i) -- the last entry moved into place i: it is looked at next

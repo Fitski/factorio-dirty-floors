@@ -100,9 +100,36 @@ local function take_prints(surface, x, y)
 end
 
 -- The footprint colour of dirt picked up on this surface's planet.
+-- Kept in `storage` per surface index, as every player shares it, and dropped every minute (footprints.tick) and when
+-- a surface is deleted or cleared: a mod may tie a surface to another planet (LuaPlanet::associate_surface) with no
+-- event. Reading the planet builds an object, which costs more than the rest of an enemy's look far from a floor.
 local function planet_colour(surface)
-  local planet = surface.planet
-  return dirt_names.colour_of_planet(planet and planet.name)
+  local kept = storage.planet_colours
+  if not kept then
+    kept = {}
+    storage.planet_colours = kept
+  end
+  local index = surface.index
+  local colour = kept[index]
+  if not colour then
+    local planet = surface.planet
+    colour = dirt_names.colour_of_planet(planet and planet.name)
+    kept[index] = colour
+  end
+  return colour
+end
+
+-- Ticks between two reads of a surface's planet.
+footprints.READ_PLANET_AGAIN = 3600
+
+-- Every READ_PLANET_AGAIN ticks (from on_tick) the kept planet colours are dropped.
+function footprints.tick(tick)
+  if tick % footprints.READ_PLANET_AGAIN == 0 then storage.planet_colours = nil end
+end
+
+-- A surface was deleted or cleared: its index may come back with another planet.
+function footprints.surface_gone()
+  storage.planet_colours = nil
 end
 
 -- Whether a walker can stand on a tile: water, lava and oil ocean have the `player` layer in their collision
@@ -228,17 +255,20 @@ footprints.ENEMY_REACH = 1
 
 -- An enemy went from tile (x0, y0) to tile (x1, y1) of `surface` since its last look. Its dirt counter is keyed
 -- by its unit_number. Where no chunk on the way may hold paved floor, every step is on natural ground: the feet
--- pick up dirt for each with no tile read, as most of an enemy's walk is far from any floor.
-function footprints.enemy_moved(unit_number, mark, surface, x0, y0, x1, y1)
+-- pick up dirt for each with no tile read, as most of an enemy's walk is far from any floor. Near a floor each step
+-- reads its tile, and only the last `reads` tiles of the line are walked. Returns how many tiles were read.
+function footprints.enemy_moved(unit_number, mark, surface, x0, y0, x1, y1, reads)
   local reach = footprints.ENEMY_REACH
   if paved_areas.may_hold(surface, x0, y0, x1, y1) then
+    x0, y0 = footprints.clip(x0, y0, x1, y1, reads)
     walk_line("enemy", unit_number, mark, surface, x0, y0, x1, y1, reach, footprints.WALKER_PRINT_EVERY)
-    return
+    return math.max(math.abs(x1 - x0), math.abs(y1 - y0))
   end
   -- All the steps at once: each adds the same dirt up to the same cap, so one step with their sum is the same.
   local distance = mod_settings.get(names.setting_footprint_distance) * reach
   local steps = math.max(math.abs(x1 - x0), math.abs(y1 - y0))
   feet.step("enemy", unit_number, false, distance, planet_colour(surface), feet.DIRT_PER_STEP * reach * steps)
+  return 0
 end
 
 -- A heavy footprint: a demolisher's track (one tile of the band) or a legged pentapod's foot, at the full shade

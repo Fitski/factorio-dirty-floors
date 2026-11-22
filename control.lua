@@ -112,6 +112,7 @@ for _, id in ipairs({ defines.events.on_surface_deleted, defines.events.on_surfa
     cost.measure(function()
       paved_areas.surface_gone(event)
       tint.surface_gone(event)
+      footprints.surface_gone()
     end)
   end)
 end
@@ -133,6 +134,7 @@ local function tick_work(tick)
 end
 script.on_event(defines.events.on_tick, function(event)
   mod_settings.tick(event.tick)
+  footprints.tick(event.tick)
   cost.measure(tick_work, event.tick)
   cost.tick()
 end)

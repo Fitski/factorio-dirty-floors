@@ -14,6 +14,11 @@
 -- tile is a step, and the tiles on the straight line from the last tile are filled in. Far from any paved
 -- floor those steps cost no tile reads (footprints.enemy_moved).
 --
+-- The enemies share a fixed amount of work per tick (WORK_PER_TICK), counted in looks and tile reads: a small
+-- attack stays under it and leaves full trails. In a large one the looks stop for the tick when the work is spent,
+-- and the next tick goes on where they stopped, so each enemy is looked at less often; a look walks only as many
+-- tiles of its line as the work left allows, so a big attack leaves gaps in each trail rather than costing more.
+--
 -- A legged enemy's look reads its feet instead (script/legs.lua): each foot that lands on a new paved tile leaves a
 -- heavy footprint there at the full shade, whether its feet are dirty or not, so it keeps no dirt counter. Its legs
 -- are searched for only where a chunk within their reach may hold paved floor.
@@ -48,6 +53,15 @@ enemies.IDLE_TICKS = 3600
 -- only the last MAX_FILL tiles of the line are walked, so a look costs the same and the enemy still leaves its
 -- prints where it arrives. A teleport by another mod's script is walked the same way.
 enemies.MAX_FILL = 32
+-- The enemy work per tick: each look costs LOOK_WORK, each tile read on the way 1, and a legged enemy's search for
+-- its legs LEG_WORK plus 1 for each foot that landed (its tile is read). A look starts only while work is left, so a
+-- tick may go over by one look.
+enemies.WORK_PER_TICK = 60
+enemies.LOOK_WORK = 1
+enemies.LEG_WORK = 4
+
+-- The work left in this tick (enemies.look sets it); not saved, as it lasts one tick.
+local work_left = 0
 
 -- The mark of the enemies that walk on legs: the stompers and strafers.
 local LEGGED = "heavyfoot"
@@ -127,7 +141,7 @@ end
 
 -- One look at a legged enemy's feet: each foot that landed on a new paved tile leaves a heavy footprint, pointing the
 -- way the body last went (a foot lands a look after the body moved it there); before the body has gone anywhere, the
--- way the foot stepped. `fx`, `fy` are nil after a move to another surface.
+-- way the foot stepped. `fx`, `fy` are nil after a move to another surface. The search for the legs costs work.
 local function feet_look(s, entry, entity, surface, position, tick)
   local bx, by = position.x, position.y
   local dx, dy = bx - (entry.fx or bx), by - (entry.fy or by)
@@ -135,14 +149,19 @@ local function feet_look(s, entry, entity, surface, position, tick)
   entry.fx, entry.fy = bx, by
   local reach = legs.reach(entity)
   if not paved_areas.may_hold(surface, bx - reach, by - reach, bx + reach, by + reach) then return end
+  work_left = work_left - enemies.LEG_WORK
   legs.look(s.legs, legs.of_spider_unit(entity, surface, position), tick, function(x, y, from_x, from_y)
+    work_left = work_left - 1
     footprints.heavy_step(entry.mark, surface, x, y, entry.heading or walkers.step_heading(x - from_x, y - from_y))
   end)
 end
 
--- One look at one enemy. Returns false when it leaves the list: gone from the game, or the setting is off.
+-- One look at one enemy. Returns false when it leaves the list: gone from the game, or the setting is off; and
+-- followed.STOP, without a look, when the tick's work is spent.
 local function look_at(entry, tick, on, s)
   if not on then return false end
+  if work_left <= 0 then return followed.STOP end
+  work_left = work_left - enemies.LOOK_WORK
   local entity = entry.entity
   if not entity.valid then return false end
   local position = entity.position
@@ -169,7 +188,8 @@ local function look_at(entry, tick, on, s)
     feet_look(s, entry, entity, surface, position, tick)
   elseif same_surface then
     local x0, y0 = footprints.clip(entry.x, entry.y, x, y, enemies.MAX_FILL)
-    footprints.enemy_moved(entry.unit_number, entry.mark, surface, x0, y0, x, y)
+    work_left = work_left
+      - footprints.enemy_moved(entry.unit_number, entry.mark, surface, x0, y0, x, y, math.max(work_left, 0))
   end
   entry.surface_index, entry.x, entry.y, entry.moved = surface.index, x, y, tick
   return true
@@ -198,6 +218,7 @@ function enemies.look(tick)
   if tick % enemies.LEGS_KEPT == 0 and next(s.legs) then legs.forget_older(s.legs, tick - enemies.LEGS_KEPT) end
   if #s.list == 0 then return end
   local on = mod_settings.get(names.setting_enemy_prints)
+  work_left = enemies.WORK_PER_TICK
   followed.look(s, enemies.LOOK_EVERY, enemies.LOOKS_PER_TICK, look_at, gone, tick, on, s)
 end
 
