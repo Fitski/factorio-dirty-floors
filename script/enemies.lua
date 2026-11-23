@@ -63,8 +63,8 @@ enemies.LEG_WORK = 4
 -- The work left in this tick (enemies.look sets it); not saved, as it lasts one tick.
 local work_left = 0
 
--- The mark of the enemies that walk on legs: the stompers and strafers.
-local LEGGED = "heavyfoot"
+-- The marks of the enemies that walk on legs: the stompers and strafers, in their three sizes.
+local LEGGED = { smallheavyfoot = true, heavyfoot = true, bigheavyfoot = true }
 
 -- A body that moved less than this between two looks (in tiles, each way) stood: its heading stays the way it last
 -- went.
@@ -129,8 +129,8 @@ function enemies.add(entity, tick)
     x = math.floor(position.x),
     y = math.floor(position.y),
     moved = tick,
-    fx = mark == LEGGED and position.x or nil,
-    fy = mark == LEGGED and position.y or nil,
+    fx = LEGGED[mark] and position.x or nil,
+    fy = LEGGED[mark] and position.y or nil,
   })
 end
 
@@ -166,7 +166,7 @@ local function look_at(entry, tick, on, s)
   work_left = work_left - enemies.LOOK_WORK
   local position = entity.position
   local x, y = math.floor(position.x), math.floor(position.y)
-  local legged = entry.mark == LEGGED
+  local legged = LEGGED[entry.mark]
   if x == entry.x and y == entry.y then
     if tick - entry.moved >= enemies.IDLE_TICKS then
       -- Standing still a long time: waiting in a gathering group, or chewing on a wall (a distraction command),

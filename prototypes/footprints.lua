@@ -20,8 +20,12 @@ local footprints = {}
 local SHEETS = "__dirty-floors__/graphics/footprints/"
 -- A sheet holds 64 pixels to a tile and is drawn at half size, as the game's own high-resolution art.
 local SHEET_SCALE = 0.5
--- A mark drawn bigger than its sheet: a biter's claw, about 0.4 tile on the sheet, would be a speck at play zoom.
-local BIGGER = { biter = 2 }
+-- A mark drawn from another mark's sheet: the small and big stomper's footprint from the medium one's.
+local SHEET_OF = { smallheavyfoot = "heavyfoot", bigheavyfoot = "heavyfoot" }
+-- A mark drawn bigger or smaller than its sheet, by this factor: a biter's claw, about 0.4 tile on the sheet, would be a speck at play
+-- zoom; a small and a big stomper's footprint keep the size Space Age draws them at against the medium one (0.9, 1.2
+-- and 1.6, data/space-age/prototypes/entity/enemies.lua:6424).
+local DRAWN_AT = { biter = 2, smallheavyfoot = 0.9 / 1.2, bigheavyfoot = 1.6 / 1.2 }
 
 local ARROWS = "__core__/graphics/arrows/hint-orange-arrow-"
 -- Pixel sizes of the arrow files in the installed game (2.1.24).
@@ -38,7 +42,8 @@ local TINTS = {
   snow = { r = 0.92, g = 0.94, b = 1 },
   fulgora = { r = 0.4, g = 0.4, b = 0.42 },
 }
--- Arrow size per kind of mark (dirt_names.MARKS), so the kinds tell apart in game.
+-- Arrow size per kind of mark (dirt_names.MARKS), so the kinds tell apart in game; a mark drawn from another's sheet
+-- (SHEET_OF) takes that one's.
 local SCALE = {
   player = 0.3, tyre = 0.45, tank = 0.6, spider = 0.2, biter = 0.38, pentapod = 0.5, heavyfoot = 0.55, demolisher = 0.7,
 }
@@ -50,7 +55,7 @@ local OPACITY = { 0.3, 0.5, 0.75, 1 }
 local KEPT = 0.75
 -- How much of that a kind of mark keeps on top. The heavy marks (the demolisher's track, the legged pentapods' foot)
 -- are a little darker still, light enough that their cracks show.
-local DARKNESS = { heavyfoot = 0.9, demolisher = 0.9 }
+local DARKNESS = { smallheavyfoot = 0.9, heavyfoot = 0.9, bigheavyfoot = 0.9, demolisher = 0.9 }
 
 local function arrow(which, tint, shade, scale, kept)
   local size = ARROW_SIZE[which]
@@ -74,14 +79,14 @@ local function sheet_pictures(kind, layout, tint, shade, direction_index, kept, 
   local row = (foot_index - 1) * (dirt_names.SHADES - faintest + 1) + shade - faintest
   return {
     sheet = {
-      filename = SHEETS .. kind .. ".png",
+      filename = SHEETS .. (SHEET_OF[kind] or kind) .. ".png",
       width = layout.width,
       height = layout.height,
       x = (direction_index - 1) * layout.variations * layout.width,
       y = row * layout.height,
       variation_count = layout.variations,
       line_length = layout.variations,
-      scale = SHEET_SCALE * (BIGGER[kind] or 1),
+      scale = SHEET_SCALE * (DRAWN_AT[kind] or 1),
       tint = { r = tint.r * kept, g = tint.g * kept, b = tint.b * kept, a = 1 },
     },
   }
@@ -100,9 +105,9 @@ end
 function footprints.prototypes(kind, colour)
   assert(#OPACITY == dirt_names.SHADES, "one opacity per shade")
   local tint = assert(TINTS[colour], "no tint for colour " .. tostring(colour))
-  local scale = assert(SCALE[kind], "no arrow size for mark " .. tostring(kind))
+  local scale = assert(SCALE[SHEET_OF[kind] or kind], "no arrow size for mark " .. tostring(kind))
   local kept = KEPT * (DARKNESS[kind] or 1)
-  local layout = sheets[kind]
+  local layout = sheets[SHEET_OF[kind] or kind]
   local list = {}
   for foot_index, foot in ipairs(dirt_names.FEET[kind] or { false }) do
     for shade = dirt_names.faintest(kind), dirt_names.SHADES do

@@ -93,6 +93,9 @@ local ENEMY_MARKS = {
   ["segmented-unit"] = { ["space-age"] = "demolisher" },
 }
 local enemy_marks = {} -- prototype name -> its mark, or false; read once per name, as prototypes stay fixed
+-- Space Age's stompers and strafers come in three sizes, named small-, medium- and big- (data/space-age/prototypes/
+-- entity/enemies.lua:6424); a small or big one leaves its own size of heavy footprint, a medium one the plain one.
+local SIZED = { small = "smallheavyfoot", big = "bigheavyfoot" }
 
 -- Whether an enemy touches the ground. A unit or a demolisher by its own collision mask, as the game's defaults
 -- for both have the `player` layer (data/core/lualib/collision-mask-defaults.lua). A spider-unit's body only
@@ -106,9 +109,9 @@ local function enemy_grounded(prototype)
   return false
 end
 
--- The prints an enemy leaves ("biter", "pentapod", "heavyfoot" or "demolisher"), or nil when it leaves none. `enemy` is a
--- LuaEntity (a unit or spider-unit) or a LuaSegmentedUnit; both name their prototype. A flyer or a swimmer from
--- another mod has no `player` layer and leaves nothing.
+-- The prints an enemy leaves ("biter", "pentapod", a heavy footprint by size or "demolisher"), or nil when it leaves
+-- none. `enemy` is a LuaEntity (a unit or spider-unit) or a LuaSegmentedUnit; both name their prototype. A flyer or a
+-- swimmer from another mod has no `player` layer and leaves nothing.
 function walkers.enemy_mark(enemy)
   local prototype = enemy.prototype
   local name = prototype.name
@@ -117,6 +120,7 @@ function walkers.enemy_mark(enemy)
     local by_creator = ENEMY_MARKS[prototype.type]
     mark = by_creator and by_creator[prototypes.get_history(prototype.type, name).created] or false
     if mark and not enemy_grounded(prototype) then mark = false end
+    if mark == "heavyfoot" then mark = SIZED[name:match("^(%a+)%-")] or mark end
     enemy_marks[name] = mark
   end
   return mark or nil
