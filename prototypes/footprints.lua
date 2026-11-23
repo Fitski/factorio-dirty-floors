@@ -43,8 +43,11 @@ local SCALE = {
 -- How opaque the print is per shade, faintest first. The game blends with premultiplied alpha, so the colour is
 -- multiplied by the opacity too.
 local OPACITY = { 0.3, 0.5, 0.75, 1 }
--- How much of its colour a kind of mark keeps at every shade; the rest goes to black. The heavy marks (the
--- demolisher's track, the legged pentapods' foot) are darker, with their cracks still showing.
+-- How much of its planet's colour every print keeps at every shade; the rest goes to black, so the prints stand out
+-- on a grey floor.
+local KEPT = 0.75
+-- How much of that a kind of mark keeps on top. The heavy marks (the demolisher's track, the legged pentapods' foot)
+-- are darker still, with their cracks still showing.
 local DARKNESS = { heavyfoot = 0.6, demolisher = 0.6 }
 
 local function arrow(which, tint, shade, scale, kept)
@@ -96,7 +99,7 @@ function footprints.prototypes(kind, colour)
   assert(#OPACITY == dirt_names.SHADES, "one opacity per shade")
   local tint = assert(TINTS[colour], "no tint for colour " .. tostring(colour))
   local scale = assert(SCALE[kind], "no arrow size for mark " .. tostring(kind))
-  local kept = DARKNESS[kind] or 1
+  local kept = KEPT * (DARKNESS[kind] or 1)
   local layout = sheets[kind]
   local list = {}
   for foot_index, foot in ipairs(dirt_names.FEET[kind] or { false }) do
