@@ -53,9 +53,12 @@ local OPACITY = { 0.3, 0.5, 0.75, 1 }
 -- How much of its planet's colour every print keeps at every shade; the rest goes to black, so the prints stand out
 -- on a grey floor.
 local KEPT = 0.75
--- How much of that a kind of mark keeps on top. The heavy marks (the demolisher's track, the legged pentapods' foot)
--- are a little darker still, light enough that their cracks show.
-local DARKNESS = { smallheavyfoot = 0.9, heavyfoot = 0.9, bigheavyfoot = 0.9, demolisher = 0.9 }
+-- How much of that a kind of mark keeps on top: the demolisher's track is a little darker still, light enough that its
+-- cracks show.
+local DARKNESS = { demolisher = 0.9 }
+-- How opaque a kind of mark is drawn, where less than its art: a stomper's footprint, in each size, is see-through, so
+-- it sits lighter on the floor than its solid shape would.
+local OPAQUE = { smallheavyfoot = 0.65, heavyfoot = 0.65, bigheavyfoot = 0.65 }
 
 local function arrow(which, tint, shade, scale, kept)
   local size = ARROW_SIZE[which]
@@ -76,6 +79,8 @@ end
 -- that much darker.
 local function sheet_pictures(kind, layout, tint, shade, direction_index, kept, foot_index)
   local faintest = dirt_names.faintest(kind)
+  -- The game blends with premultiplied alpha, so the colour is multiplied by the opacity too.
+  local opaque = OPAQUE[kind] or 1
   local row = (foot_index - 1) * (dirt_names.SHADES - faintest + 1) + shade - faintest
   return {
     sheet = {
@@ -87,7 +92,7 @@ local function sheet_pictures(kind, layout, tint, shade, direction_index, kept, 
       variation_count = layout.variations,
       line_length = layout.variations,
       scale = SHEET_SCALE * (DRAWN_AT[kind] or 1),
-      tint = { r = tint.r * kept, g = tint.g * kept, b = tint.b * kept, a = 1 },
+      tint = { r = tint.r * kept * opaque, g = tint.g * kept * opaque, b = tint.b * kept * opaque, a = opaque },
     },
   }
 end
