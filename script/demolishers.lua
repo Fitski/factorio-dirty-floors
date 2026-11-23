@@ -7,13 +7,17 @@
 -- no longer valid: dead or destroyed.
 --
 -- The list is looked at on a rhythm (script/followed.lua). A look at a sleeping demolisher (nobody near, so it
--- does not move) reads only its activity mode. Otherwise it reads the head's tile; a new tile moves the track
--- (footprints.body_moved), a band as wide as the body's widest part. With the setting off a look reads nothing
--- and forgets the tile, so the track starts where the demolisher is when the setting comes back on.
+-- does not move) reads only its activity mode. Otherwise it reads the head's position; a new tile moves the track
+-- (footprints.body_moved), a band as wide as the body's widest part. The band points the way the head went since
+-- the last look, not the way of its step from tile to tile: a patrolling demolisher goes less than half a tile
+-- between two looks, so that step is mostly one tile along one axis even where the body goes at a slant. With the setting
+-- off a look reads nothing and forgets the tile, so the track starts where the demolisher is when the setting comes
+-- back on.
 --
 -- storage.demolishers is a followed list (script/followed.lua) of entries { unit = LuaSegmentedUnit,
--- unit_number, mark, width, x, y }; x and y are nil until the head has a position. A segmented unit has no way
--- to another surface (a clone is a new unit), so the entry keeps none.
+-- unit_number, mark, width, x, y, fx, fy, heading }: x and y the head's tile and fx and fy its position at the last
+-- look, nil until the head has a position; heading the way it last went (a dirt_names direction), nil until it has
+-- moved. A segmented unit has no way to another surface (a clone is a new unit), so the entry keeps none.
 
 local names = require("shared.names")
 local mod_settings = require("script.mod-settings")
@@ -33,6 +37,10 @@ demolishers.LOOKS_PER_TICK = 5
 -- (see footprints.clip), as a diagonal tile stamps up to 2 x width new tiles: 16 for the small demolisher, 8 for
 -- the big one, a few times what it crawls between two looks while the list is short.
 demolishers.MAX_TILES = 160
+
+-- A head that moved less than this between two looks (in tiles, each way) stood: its heading stays the way it last
+-- went.
+local STOOD = 0.05
 
 -- The head of each demolisher, by unit_number: a LuaSegment, kept in a local and fetched again after a load.
 local heads = {}
@@ -97,37 +105,42 @@ function demolishers.created(event)
   add(state(), event.segmented_unit)
 end
 
--- The tile the head stands on, or nil when it has no position yet. The mod follows the first of the unit's
--- segments. The docs do not say whether that is the head or the first segment behind it; as the body follows the
--- head's path, either traces the same track.
-local function head_tile(entry)
+-- The head's position, or nil when it has none yet. The mod follows the first of the unit's segments. The docs do
+-- not say whether that is the head or the first segment behind it; as the body follows the head's path, either
+-- traces the same track.
+local function head_position(entry)
   local head = heads[entry.unit_number]
   if not (head and head.valid) then
     head = entry.unit.segments[1]
     heads[entry.unit_number] = head
   end
-  local position = head and head.position
-  if not position then return nil end
-  return math.floor(position.x), math.floor(position.y)
+  return head and head.position
 end
 
 -- One look at one demolisher. Returns false when it leaves the list.
 local function look_at(entry, on, asleep)
   local unit = entry.unit
   if not unit.valid then return false end
-  -- With the setting off nothing is read: the tile is forgotten, and the first look after the setting comes back
-  -- on writes it down, as for a demolisher just found.
+  -- With the setting off nothing is read: the tile, position and heading are forgotten, and the first look after
+  -- the setting comes back on writes them down, as for a demolisher just found.
   if not on then
-    entry.x, entry.y = nil, nil
+    entry.x, entry.y, entry.fx, entry.fy, entry.heading = nil, nil, nil, nil, nil
     return true
   end
   if unit.activity_mode == asleep then return true end
-  local x, y = head_tile(entry)
-  if not x or (x == entry.x and y == entry.y) then return true end
+  local position = head_position(entry)
+  if not position then return true end
+  local fx, fy = position.x, position.y
+  local dx, dy = fx - (entry.fx or fx), fy - (entry.fy or fy)
+  if math.abs(dx) >= STOOD or math.abs(dy) >= STOOD then entry.heading = walkers.step_heading(dx, dy) end
+  entry.fx, entry.fy = fx, fy
+  local x, y = math.floor(fx), math.floor(fy)
+  if x == entry.x and y == entry.y then return true end
   if entry.x then
     local fill = math.max(1, math.floor(demolishers.MAX_TILES / (2 * entry.width)))
     local x0, y0 = footprints.clip(entry.x, entry.y, x, y, fill)
-    footprints.body_moved(entry.mark, unit.surface, x0, y0, x, y, entry.width)
+    footprints.body_moved(entry.mark, unit.surface, x0, y0, x, y, entry.width,
+      entry.heading or walkers.step_heading(x - entry.x, y - entry.y))
   end
   entry.x, entry.y = x, y
   return true

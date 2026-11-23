@@ -294,9 +294,9 @@ end
 -- it swept. The rest of the body follows the head's path, so the head's band is the ground the whole body crosses.
 -- Each tile on the straight line stamps a square `width` tiles wide around it; only the tiles the square of the
 -- tile before did not cover are new, so a diagonal leaves no gaps and no tile gets two prints in one move. All
--- point the way the line goes, in the colour of the surface's planet. Where no chunk under the band may hold
--- paved floor, no tile is read.
-function footprints.body_moved(mark, surface, x0, y0, x1, y1, width)
+-- point `direction`, the way the body went, in the colour of the surface's planet. Where no chunk under the band
+-- may hold paved floor, no tile is read.
+function footprints.body_moved(mark, surface, x0, y0, x1, y1, width, direction)
   local low = -math.floor(width / 2)
   local high = low + width - 1
   local min, max = math.min, math.max
@@ -305,7 +305,6 @@ function footprints.body_moved(mark, surface, x0, y0, x1, y1, width)
   end
   local dx, dy = x1 - x0, y1 - y0
   local count = max(math.abs(dx), math.abs(dy))
-  local direction = walkers.step_heading(dx, dy)
   local colour = planet_colour(surface)
   local px, py = x0, y0
   for i = 1, count do
