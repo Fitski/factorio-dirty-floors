@@ -20,10 +20,11 @@ local CELL = BLOT_TILES * 64
 local VARIATIONS = 4
 
 -- Each tint's colour at its faintest and at its darkest shade; the shades between blend the two. Plain pollution
--- goes from dark brown to near-black, spores from an olive green to a dark green.
+-- goes from dark brown to near-black, spores from a bright moss green to a deep green, bright enough to show on a
+-- grey floor.
 local COLOURS = {
   pollution = { faint = { r = 0.19, g = 0.14, b = 0.08 }, dark = { r = 0.08, g = 0.06, b = 0.04 } },
-  spores = { faint = { r = 0.26, g = 0.35, b = 0.095 }, dark = { r = 0.12, g = 0.2, b = 0.04 } },
+  spores = { faint = { r = 0.36, g = 0.6, b = 0.12 }, dark = { r = 0.18, g = 0.38, b = 0.06 } },
 }
 -- How opaque each shade is, faintest first: about 0.8 of the first tint's 0.175, 0.235 and 0.3, as the play test
 -- asked for a lighter tint. Even the faintest stays visible, because Sweepbot scrubs every shade and a scrub of dirt
