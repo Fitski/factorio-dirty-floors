@@ -20,6 +20,8 @@ local footprints = {}
 local SHEETS = "__dirty-floors__/graphics/footprints/"
 -- A sheet holds 64 pixels to a tile and is drawn at half size, as the game's own high-resolution art.
 local SHEET_SCALE = 0.5
+-- A mark drawn bigger than its sheet: a biter's claw, about 0.4 tile on the sheet, would be a speck at play zoom.
+local BIGGER = { biter = 1.5 }
 
 local ARROWS = "__core__/graphics/arrows/hint-orange-arrow-"
 -- Pixel sizes of the arrow files in the installed game (2.1.24).
@@ -79,7 +81,7 @@ local function sheet_pictures(kind, layout, tint, shade, direction_index, kept, 
       y = row * layout.height,
       variation_count = layout.variations,
       line_length = layout.variations,
-      scale = SHEET_SCALE,
+      scale = SHEET_SCALE * (BIGGER[kind] or 1),
       tint = { r = tint.r * kept, g = tint.g * kept, b = tint.b * kept, a = 1 },
     },
   }
