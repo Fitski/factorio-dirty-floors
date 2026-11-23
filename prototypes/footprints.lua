@@ -49,8 +49,8 @@ local OPACITY = { 0.3, 0.5, 0.75, 1 }
 -- on a grey floor.
 local KEPT = 0.75
 -- How much of that a kind of mark keeps on top. The heavy marks (the demolisher's track, the legged pentapods' foot)
--- are darker still, with their cracks still showing.
-local DARKNESS = { heavyfoot = 0.6, demolisher = 0.6 }
+-- are a little darker still, light enough that their cracks show.
+local DARKNESS = { heavyfoot = 0.9, demolisher = 0.9 }
 
 local function arrow(which, tint, shade, scale, kept)
   local size = ARROW_SIZE[which]
