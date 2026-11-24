@@ -39,4 +39,21 @@ function paved.names()
   return list
 end
 
+-- Whether a walker can stand on the named tile: water, lava and oil ocean have the `player` layer in their
+-- collision mask, so no feet or wheels touch them. Read once per tile name.
+local standable = {}
+function paved.can_stand(tile_name)
+  local known = standable[tile_name]
+  if known == nil then
+    known = not prototypes.tile[tile_name].collision_mask.layers["player"]
+    standable[tile_name] = known
+  end
+  return known
+end
+
+-- Whether the named tile is natural ground a walker can stand on: not a paved floor, not water or lava.
+function paved.is_natural_ground(tile_name)
+  return not floors[tile_name] and paved.can_stand(tile_name)
+end
+
 return paved

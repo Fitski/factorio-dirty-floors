@@ -27,6 +27,7 @@ local paved_floors = require("script.paved-floors")
 local footprints = require("script.footprints")
 local followed = require("script.followed")
 local budget = require("script.budget")
+local regrowth = require("script.regrowth")
 
 local tint = {}
 
@@ -141,7 +142,8 @@ local function darkest_shade(amount, start, darkest)
 end
 
 -- One visit to a chunk: the darkenings it owes since its last visit go on the work budget, each on a random tile
--- of the chunk, as far as the allowance reaches. Returns false when the chunk's surface is gone.
+-- of the chunk, as far as the allowance reaches, and regrowth's tries ride along (script/regrowth.lua). Returns
+-- false when the chunk's surface is gone.
 local function visit(entry, tick, s, speed, start, darkest)
   local surface = entry.surface
   if not surface.valid then return false end
@@ -150,7 +152,10 @@ local function visit(entry, tick, s, speed, start, darkest)
   local pollutant = surface.pollutant_type
   local kind = pollutant and dirt_names.tint_of_pollutant(pollutant.name)
   local left, top = entry.x * CHUNK, entry.y * CHUNK
-  local amount = kind and speed > 0 and surface.get_pollution({ x = left + CHUNK / 2, y = top + CHUNK / 2 }) or 0
+  -- The pollution is read once and handed to regrowth, which reads it itself when the tint has not.
+  local read = kind and speed > 0 and surface.get_pollution({ x = left + CHUNK / 2, y = top + CHUNK / 2 }) or nil
+  regrowth.visit(entry, elapsed, tick, read)
+  local amount = read or 0
   if amount <= start then
     entry.owed = 0
     return true
@@ -174,7 +179,19 @@ local function visit(entry, tick, s, speed, start, darkest)
   return true
 end
 
-local function gone() end
+-- A chunk left the list: regrowth forgets it too.
+local function gone(entry)
+  regrowth.forget_chunk(entry.key)
+end
+
+-- Takes out every chunk for which `leaves(entry)` is true.
+local function remove_chunks(s, leaves)
+  followed.remove_if(s.chunks, function(entry)
+    if not leaves(entry) then return false end
+    gone(entry)
+    return true
+  end)
+end
 
 -- One tick of the tint (from on_tick): the allowance grows, a few chunks are counted while the list is made, and
 -- a share of the list is visited.
@@ -283,9 +300,10 @@ end
 -- indexes are reused after a surface is deleted (LuaSurface.index).
 function tint.surface_gone(event)
   local s = state()
-  followed.remove_if(s.chunks, function(entry)
+  remove_chunks(s, function(entry)
     return not entry.surface.valid or entry.surface.index == event.surface_index
   end)
+  regrowth.surface_gone(event.surface_index)
 end
 
 -- Chunks were deleted (on_chunk_deleted): they leave the list; a floor built there later adds them again.
@@ -293,7 +311,7 @@ function tint.chunks_deleted(event)
   local s = state()
   local gone_keys = {}
   for _, position in ipairs(event.positions) do gone_keys[chunk_key(event.surface_index, position.x, position.y)] = true end
-  followed.remove_if(s.chunks, function(entry) return gone_keys[entry.key] end)
+  remove_chunks(s, function(entry) return gone_keys[entry.key] end)
 end
 
 budget.handle(JOB, tint.place)

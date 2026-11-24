@@ -9,6 +9,7 @@ local enemies = require("script.enemies")
 local demolishers = require("script.demolishers")
 local paved_areas = require("script.paved-areas")
 local tint = require("script.tint")
+local regrowth = require("script.regrowth")
 local walkers = require("script.walkers")
 local cost = require("script.cost-check")
 local mod_settings = require("script.mod-settings")
@@ -25,6 +26,7 @@ local function init()
   demolishers.init()
   paved_areas.init()
   tint.init()
+  regrowth.init()
 end
 script.on_init(init)
 -- A mod added, removed or updated (this one included) may change the paved floor list, so chunks are counted
@@ -124,12 +126,13 @@ script.on_event(defines.events.on_chunk_deleted, function(event)
   end)
 end)
 
--- Each tick: look at one group of vehicles and a share of the enemies, demolishers and polluted chunks, then place
--- the waiting prints and tint, theirs included.
+-- Each tick: look at one group of vehicles and a share of the enemies, demolishers and paved chunks, then place
+-- the waiting prints, tint and plants, theirs included.
 local function tick_work(tick)
   vehicles.look(tick)
   enemies.look(tick)
   demolishers.look()
+  regrowth.tick()
   tint.look(tick)
   budget.run()
 end

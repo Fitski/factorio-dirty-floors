@@ -29,13 +29,33 @@ function mod_settings.changed(event)
   values[event.setting] = nil
 end
 
+-- The map's pollution settings the mod uses, as of the last read. A kept copy from a save made before the tree
+-- damage was kept is read again.
+local function pollution_settings(tick)
+  local kept = storage.pollution_mark
+  if kept and kept.trees_from and tick - kept.tick < mod_settings.READ_AGAIN and tick >= kept.tick then return kept end
+  local pollution = game.map_settings.pollution
+  kept = {
+    value = pollution.expected_max_per_chunk,
+    trees_from = pollution.min_pollution_to_damage_trees,
+    trees_to = pollution.pollution_with_max_forest_damage,
+    tick = tick,
+  }
+  storage.pollution_mark = kept
+  return kept
+end
+
 -- The map's full-red pollution mark (`expected_max_per_chunk` in the map's pollution settings), as of the last read.
 function mod_settings.pollution_mark(tick)
-  local kept = storage.pollution_mark
-  if kept and tick - kept.tick < mod_settings.READ_AGAIN and tick >= kept.tick then return kept.value end
-  kept = { value = game.map_settings.pollution.expected_max_per_chunk, tick = tick }
-  storage.pollution_mark = kept
-  return kept.value
+  return pollution_settings(tick).value
+end
+
+-- The pollution per chunk at which the pollutant starts to damage trees and at which the damage is greatest
+-- (`min_pollution_to_damage_trees` and `pollution_with_max_forest_damage` in the map's pollution settings), as of
+-- the last read.
+function mod_settings.tree_damage(tick)
+  local kept = pollution_settings(tick)
+  return kept.trees_from, kept.trees_to
 end
 
 -- Every READ_AGAIN ticks (from on_tick) the kept settings are dropped.

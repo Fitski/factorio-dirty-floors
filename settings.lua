@@ -45,4 +45,14 @@ data:extend({
     maximum_value = 1000,
     order = "b-b",
   },
+  {
+    -- How fast the natural ground's plants grow back on paved floors, in percent; 0 turns regrowth off.
+    type = "int-setting",
+    name = names.setting_regrowth_speed,
+    setting_type = "runtime-global",
+    default_value = 100,
+    minimum_value = 0,
+    maximum_value = 1000,
+    order = "b-c",
+  },
 })

@@ -133,18 +133,9 @@ function footprints.forget_planets()
   storage.planet_colours = nil
 end
 
--- Whether a walker can stand on a tile: water, lava and oil ocean have the `player` layer in their collision
--- mask, so no feet or wheels touch them. A spidertron's body passes over them while its legs step around, so
--- its middle may be above such a tile. Read once per tile name.
-local standable = {}
-local function can_stand(tile_name)
-  local known = standable[tile_name]
-  if known == nil then
-    known = not prototypes.tile[tile_name].collision_mask.layers["player"]
-    standable[tile_name] = known
-  end
-  return known
-end
+-- Whether a walker can stand on a tile (paved_floors.can_stand). A spidertron's body passes over water and lava
+-- while its legs step around, so its middle may be above such a tile.
+local can_stand = paved_floors.can_stand
 
 -- One step of a walker onto tile (x, y): its dirt counter steps, and the print it leaves, if any, waits on the
 -- work budget. `walker` and `key` name the walker's dirt counter (dirty-feet.lua); `mark` is the kind of
