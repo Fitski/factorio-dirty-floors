@@ -12,7 +12,9 @@
 -- tinted per colour; a diagonal is two arrows on top of each other. Each kind of mark has its own arrow size, as
 -- the tint already carries the planet colour.
 
+local names = require("shared.names")
 local dirt_names = require("shared.dirt-names")
+local dirt_colours = require("shared.dirt-colours")
 local sheets = require("prototypes.footprint-sheets")
 
 local footprints = {}
@@ -35,14 +37,7 @@ local DIRECTION_ARROWS = {
   north = { "up" }, northeast = { "up", "right" }, east = { "right" }, southeast = { "down", "right" },
   south = { "down" }, southwest = { "down", "left" }, west = { "left" }, northwest = { "up", "left" },
 }
--- The colour of each planet's dirt (dirt_names.COLOURS). Snow is a blue-grey slush, dark enough to show on Aquilo's
--- white frozen floor; Fulgora's is the rusty mauve of its sand.
-local TINTS = {
-  brown = { r = 0.45, g = 0.3, b = 0.15 },
-  ash = { r = 0.12, g = 0.11, b = 0.1 },
-  snow = { r = 0.38, g = 0.46, b = 0.58 },
-  fulgora = { r = 0.4, g = 0.22, b = 0.36 },
-}
+local TINTS = dirt_colours.TINTS
 -- Arrow size per kind of mark (dirt_names.MARKS), so the kinds tell apart in game; a mark drawn from another's sheet
 -- (SHEET_OF) takes that one's.
 local SCALE = {
@@ -51,9 +46,7 @@ local SCALE = {
 -- How opaque the print is per shade, faintest first. The game blends with premultiplied alpha, so the colour is
 -- multiplied by the opacity too.
 local OPACITY = { 0.3, 0.5, 0.75, 1 }
--- How much of its planet's colour every print keeps at every shade; the rest goes to black, so the prints stand out
--- on a grey floor.
-local KEPT = 0.75
+local KEPT = dirt_colours.KEPT
 -- How much of that a kind of mark keeps on top: the demolisher's track is a little darker still, light enough that its
 -- cracks show.
 local DARKNESS = { demolisher = 0.9 }
@@ -106,6 +99,13 @@ local function arrow_pictures(direction, tint, shade, scale, kept)
   return { { layers = layers } }
 end
 
+-- A mark the running mod draws itself (dirt_names.DRAWN) has an invisible decorative, for Sweepbot to find: the game
+-- draws a decorative shifted inside its tile, which would break a straight track into steps. When Sweepbot scrubs
+-- one it plays the decorative's trigger effect (as its scrub explosion), and this script effect tells the mod to
+-- take the drawing away.
+local INVISIBLE = { { filename = "__core__/graphics/empty.png", size = 1 } }
+local SCRUBBED = { type = "script", effect_id = names.scrubbed_effect }
+
 -- The footprint decoratives of one kind of mark and colour: every shade it has (a heavy mark only the full one) in
 -- every direction, for each of its feet. A mark with feet and no sheet yet draws both feet with the same arrows.
 function footprints.prototypes(kind, colour)
@@ -114,6 +114,8 @@ function footprints.prototypes(kind, colour)
   local scale = assert(SCALE[SHEET_OF[kind] or kind], "no arrow size for mark " .. tostring(kind))
   local kept = KEPT * (DARKNESS[kind] or 1)
   local layout = sheets[SHEET_OF[kind] or kind]
+  -- A mark the running mod draws itself, from its sheet's sprites (footprints.drawn_sprites).
+  local drawn = dirt_names.DRAWN[kind] and layout ~= nil
   local list = {}
   for foot_index, foot in ipairs(dirt_names.FEET[kind] or { false }) do
     for shade = dirt_names.faintest(kind), dirt_names.SHADES do
@@ -123,10 +125,36 @@ function footprints.prototypes(kind, colour)
           name = dirt_names.name(kind, colour, shade, direction, foot or nil),
           -- Above the ground and the floor's own decals, below belts (RenderLayer, doc-html).
           render_layer = "decorative",
-          pictures = layout and sheet_pictures(kind, layout, tint, shade, index, kept, foot_index)
+          pictures = drawn and INVISIBLE
+            or layout and sheet_pictures(kind, layout, tint, shade, index, kept, foot_index)
             or arrow_pictures(direction, tint, shade, scale, kept),
+          trigger_effect = drawn and SCRUBBED or nil,
         }
       end
+    end
+  end
+  return list
+end
+
+-- The sprites the running mod draws a mark of dirt_names.DRAWN from: its sheet's cells pointing north, one per shade
+-- and variation (dirt_names.drawn_sprite). The drawing turns them the way the vehicle points and tints them per
+-- planet; the art's own alpha gives the shade. A mark with no sheet has none, and is a plain decorative.
+function footprints.drawn_sprites(kind)
+  local layout = sheets[kind]
+  local list = {}
+  if not layout then return list end
+  for shade = 1, dirt_names.SHADES do
+    for variation = 1, layout.variations do
+      list[#list + 1] = {
+        type = "sprite",
+        name = dirt_names.drawn_sprite(kind, shade, variation),
+        filename = SHEETS .. kind .. ".png",
+        x = (variation - 1) * layout.width,
+        y = (shade - 1) * layout.height,
+        width = layout.width,
+        height = layout.height,
+        scale = SHEET_SCALE,
+      }
     end
   end
   return list

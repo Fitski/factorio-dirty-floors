@@ -15,6 +15,16 @@ dirt_names.MARKS = {
   "player", "tyre", "tank", "spider", "biter", "pentapod", "smallheavyfoot", "heavyfoot", "bigheavyfoot", "demolisher",
 }
 
+-- Marks the running mod draws itself (script/drawn-marks.lua), at the vehicle's real position and turn: car tyre marks
+-- and the tank's tracks. The game draws a decorative shifted inside its tile, which breaks a straight track into
+-- steps; their decoratives are invisible and only tell Sweepbot where to scrub.
+dirt_names.DRAWN = { tyre = true, tank = true }
+
+-- The sprite a drawn mark is drawn from, e.g. "dirty-floors-drawn-tank-4-2": one per shade and variation.
+function dirt_names.drawn_sprite(kind, shade, variation)
+  return "dirty-floors-drawn-" .. kind .. "-" .. shade .. "-" .. variation
+end
+
 -- Shades of a footprint, 1 the faintest: the fade of a dirty walker's trail.
 dirt_names.SHADES = 4
 

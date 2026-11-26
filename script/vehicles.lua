@@ -16,10 +16,15 @@
 -- its feet are dirty, each look reads its legs (script/legs.lua), and each foot that landed on a new tile leaves a
 -- mark there at the feet's shade.
 --
+-- A car's tyre marks and a tank's tracks are drawn where the vehicle drove (script/drawn-marks.lua): each filled-in
+-- tile's mark lies its share of the way between the vehicle's real positions at the two looks, turned between its
+-- two orientations.
+--
 -- storage.vehicles = { [1 .. LOOK_EVERY] = { [unit_number] = { entity, mark, surface_index, x, y } } }: the
 -- vehicles split into LOOK_EVERY groups by unit_number, and each tick looks at one group, so each vehicle is
--- looked at every LOOK_EVERY ticks and the work is spread evenly. A spidertron's entry also keeps { fx, fy = its
--- position at the last look, heading = the way it last went, legs = what is seen of its legs (script/legs.lua) }.
+-- looked at every LOOK_EVERY ticks and the work is spread evenly. An entry also keeps { fx, fy, fo = its position
+-- and orientation at the last look }, and a spidertron's { heading = the way it last went, legs = what is seen of
+-- its legs (script/legs.lua) }.
 
 local names = require("shared.names")
 local mod_settings = require("script.mod-settings")
@@ -113,11 +118,12 @@ end
 
 -- The steps of a vehicle that went from tile (x0, y0) to tile (x1, y1) since the last look: every tile on the
 -- straight line (footprints.vehicle_moved), unless the jump is a teleport. A spidertron's steps leave no mark: its
--- marks land under its legs (feet_look).
-local function fill(seen, surface, x0, y0, x1, y1)
+-- marks land under its legs (feet_look). `path` holds the real positions and orientations at both looks, when the
+-- last look saw them.
+local function fill(seen, surface, x0, y0, x1, y1, path)
   if math.max(math.abs(x1 - x0), math.abs(y1 - y0)) > vehicles.MAX_FILL then return end
   local mark = seen.mark ~= LEGGED and seen.mark or nil
-  footprints.vehicle_moved(seen.entity.unit_number, mark, surface, x0, y0, x1, y1)
+  footprints.vehicle_moved(seen.entity.unit_number, mark, surface, x0, y0, x1, y1, path)
 end
 
 -- One look at a spidertron's feet while they are dirty: each foot that landed on a new tile leaves a mark there,
@@ -150,17 +156,20 @@ function vehicles.look(tick)
       -- written down. With the setting off the tile is still written down, so turning it on draws no
       -- trail from where the vehicle stood back then.
       local same_surface = surface.index == seen.surface_index
+      local orientation = entity.orientation
       if on and same_surface and (x ~= seen.x or y ~= seen.y) then
-        fill(seen, surface, seen.x, seen.y, x, y)
+        local path = seen.fx and seen.fo and orientation and
+          { x0 = seen.fx, y0 = seen.fy, o0 = seen.fo, x1 = position.x, y1 = position.y, o1 = orientation } or nil
+        fill(seen, surface, seen.x, seen.y, x, y, path)
       end
       if seen.mark == LEGGED then
         if same_surface and seen.fx then
           local dx, dy = position.x - seen.fx, position.y - seen.fy
           if math.abs(dx) >= STOOD or math.abs(dy) >= STOOD then seen.heading = walkers.step_heading(dx, dy) end
         end
-        seen.fx, seen.fy = position.x, position.y
         if on then feet_look(seen, surface, tick) end
       end
+      seen.fx, seen.fy, seen.fo = position.x, position.y, orientation
       seen.surface_index, seen.x, seen.y = surface.index, x, y
     end
   end

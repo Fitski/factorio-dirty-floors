@@ -21,6 +21,7 @@ local paved_areas = require("script.paved-areas")
 local feet = require("script.dirty-feet")
 local walkers = require("script.walkers")
 local budget = require("script.budget")
+local drawn = require("script.drawn-marks")
 
 local footprints = {}
 
@@ -141,8 +142,9 @@ local can_stand = paved_floors.can_stand
 -- work budget. `walker` and `key` name the walker's dirt counter (dirty-feet.lua); `mark` is the kind of
 -- print (dirt_names.MARKS), or nil for a body whose prints land under its legs instead (footprints.leg_landed);
 -- `direction` the way the print points; `reach` how many times the footprint distance the walker's trail is. A tile
--- no walker can stand on is no step.
-local function step(walker, key, mark, surface, x, y, direction, reach, every)
+-- no walker can stand on is no step. A mark the mod draws itself (dirt_names.DRAWN) is drawn centred on `at` (a
+-- position) and turned to `orientation`, where the vehicle was as it crossed the tile.
+local function step(walker, key, mark, surface, x, y, direction, reach, every, at, orientation)
   local tile_name = surface.get_tile(x, y).name
   local paved = paved_floors.is_paved(tile_name)
   if not paved and not can_stand(tile_name) then return end
@@ -172,19 +174,36 @@ local function step(walker, key, mark, surface, x, y, direction, reach, every)
     shade = shade,
     colour = colour,
     direction = direction,
+    at = at,
+    orientation = orientation,
   })
 end
 
+-- The way from orientation `from` to `to` (both 0 to 1, clockwise from north), turning the short way: a share `t`
+-- of the turn.
+local function turned(from, to, t)
+  local turn = (to - from + 0.5) % 1 - 0.5
+  return (from + turn * t) % 1
+end
+
 -- The steps of a walker that went from tile (x0, y0) to tile (x1, y1) between two looks: every tile on the
--- straight line, the new tile last, each its own step, all pointing the way the line goes.
-local function walk_line(walker, key, mark, surface, x0, y0, x1, y1, reach, every)
+-- straight line, the new tile last, each its own step, all pointing the way the line goes. `path`, for a vehicle,
+-- holds its real positions and orientations at both looks ({ x0, y0, o0, x1, y1, o1 }): each step's print is drawn
+-- that share of the way between them.
+local function walk_line(walker, key, mark, surface, x0, y0, x1, y1, reach, every, path)
   local dx, dy = x1 - x0, y1 - y0
   local count = math.max(math.abs(dx), math.abs(dy))
   local direction = walkers.step_heading(dx, dy)
   for i = 1, count do
     local x = x0 + math.floor(i * dx / count + 0.5)
     local y = y0 + math.floor(i * dy / count + 0.5)
-    step(walker, key, mark, surface, x, y, direction, reach, every)
+    local at, orientation
+    if path then
+      local t = i / count
+      at = { x = path.x0 + (path.x1 - path.x0) * t, y = path.y0 + (path.y1 - path.y0) * t }
+      orientation = turned(path.o0, path.o1, t)
+    end
+    step(walker, key, mark, surface, x, y, direction, reach, every, at, orientation)
   end
 end
 
@@ -216,10 +235,11 @@ end
 footprints.VEHICLE_REACH = 2
 
 -- A vehicle went from tile (x0, y0) to tile (x1, y1) of `surface` since its last look. Its dirt counter is keyed
--- by its unit_number. A legged vehicle (`mark` nil) leaves no print here: its body's steps only make its feet dirty
+-- by its unit_number. `path` (walk_line), when known, holds its real positions and orientations at both looks, so its
+-- marks are drawn where it drove. A legged vehicle (`mark` nil) leaves no print here: its body's steps only make its feet dirty
 -- and clean, and its prints land under its legs (footprints.leg_landed).
-function footprints.vehicle_moved(unit_number, mark, surface, x0, y0, x1, y1)
-  walk_line("vehicle", unit_number, mark, surface, x0, y0, x1, y1, footprints.VEHICLE_REACH)
+function footprints.vehicle_moved(unit_number, mark, surface, x0, y0, x1, y1, path)
+  walk_line("vehicle", unit_number, mark, surface, x0, y0, x1, y1, footprints.VEHICLE_REACH, nil, path)
 end
 
 -- A legged vehicle's foot landed on tile (x, y) of `surface`: while the vehicle's feet are dirty, a print of `mark`
@@ -357,6 +377,8 @@ function footprints.place(prints)
       entry.foot = p.foot
       entry.colour = p.colour
       entry.direction = p.direction
+      entry.at = p.at
+      entry.orientation = p.orientation
     end
   end
   for _, group in pairs(by_surface) do
@@ -370,11 +392,31 @@ function footprints.place(prints)
       }
     end
     group.surface.create_decoratives({ check_collision = false, decoratives = decoratives })
+    -- A mark the mod draws itself is drawn where the vehicle was; a print of another mark takes away a drawing the
+    -- tile had. A print written down without a position (by an older version) is drawn in its tile's middle,
+    -- pointing its way.
+    for _, entry in ipairs(group.prints) do
+      if drawn.draws(entry.mark) then
+        drawn.draw(group.surface, entry.x, entry.y, entry.mark, entry.colour, dirt_names.fit_shade(entry.mark, entry.shade),
+          entry.at or { x = entry.x + 0.5, y = entry.y + 0.5 }, entry.orientation or footprints.orientation_of(entry.direction))
+      else
+        drawn.erase(group.surface.index, entry.x, entry.y)
+      end
+    end
   end
+end
+
+-- The orientation (0 north, clockwise) a print's direction (dirt_names.DIRECTIONS) points.
+function footprints.orientation_of(direction)
+  for index, name in ipairs(dirt_names.DIRECTIONS) do
+    if name == direction then return (index - 1) / #dirt_names.DIRECTIONS end
+  end
+  return 0
 end
 
 -- Dirt (prints and the pollution tint) lies on the map, not on the tile, so the mod removes it when its floor goes.
 local function take_dirt(surface, x, y)
+  drawn.erase(surface.index, x, y)
   for _, found in ipairs(decoratives_on(surface, x, y)) do
     local name = found.decorative.name
     if PRINT_SHADES[name] or TINT_LEVELS[name] then

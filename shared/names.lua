@@ -3,6 +3,9 @@ return {
   -- The mod-data prototype that carries the paved floor list from the load stage to the running mod.
   paved_floors_mod_data = "dirty-floors-paved-floors",
 
+  -- The script trigger effect a drawn mark's decorative plays when Sweepbot scrubs it (script/drawn-marks.lua).
+  scrubbed_effect = "dirty-floors-scrubbed",
+
   -- Mod settings (settings.lua), read by the running mod through `settings.global`.
   setting_player_footprints = "dirty-floors-player-footprints",
   setting_vehicle_marks = "dirty-floors-vehicle-marks",

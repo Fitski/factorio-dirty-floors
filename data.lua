@@ -13,6 +13,11 @@ for _, kind in ipairs(dirt_names.MARKS) do
   end
 end
 
+-- The sprites of the marks the running mod draws itself.
+for _, kind in ipairs(dirt_names.MARKS) do
+  if dirt_names.DRAWN[kind] then data:extend(footprints.drawn_sprites(kind)) end
+end
+
 -- The pollution tints, one decorative per shade.
 for _, kind in ipairs(dirt_names.TINTS) do
   data:extend(tints.prototypes(kind))

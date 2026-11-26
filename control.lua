@@ -13,6 +13,7 @@ local regrowth = require("script.regrowth")
 local walkers = require("script.walkers")
 local cost = require("script.cost-check")
 local mod_settings = require("script.mod-settings")
+local drawn = require("script.drawn-marks")
 
 -- Startup: read the paved floor list the load stage wrote.
 paved.load()
@@ -126,6 +127,11 @@ script.on_event(defines.events.on_chunk_deleted, function(event)
   end)
 end)
 
+-- Sweepbot scrubbed a car's or tank's mark: its drawing goes too.
+script.on_event(defines.events.on_script_trigger_effect, function(event)
+  cost.measure(drawn.scrubbed, event)
+end)
+
 -- Each tick: look at one group of vehicles and a share of the enemies, demolishers and paved chunks, then place
 -- the waiting prints, tint and plants, theirs included.
 local function tick_work(tick)
@@ -134,6 +140,7 @@ local function tick_work(tick)
   demolishers.look()
   regrowth.tick()
   tint.look(tick)
+  drawn.look()
   budget.run()
 end
 script.on_event(defines.events.on_tick, function(event)
