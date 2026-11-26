@@ -23,9 +23,9 @@ local SHEET_SCALE = 0.5
 -- A mark drawn from another mark's sheet: the small and big stomper's footprint from the medium one's.
 local SHEET_OF = { smallheavyfoot = "heavyfoot", bigheavyfoot = "heavyfoot" }
 -- A mark drawn bigger or smaller than its sheet, by this factor: a biter's claw, about 0.4 tile on the sheet, would be a speck at play
--- zoom; a small and a big stomper's footprint keep the size Space Age draws them at against the medium one (0.9, 1.2
+-- zoom, and at twice that it crowds the trail; a small and a big stomper's footprint keep the size Space Age draws them at against the medium one (0.9, 1.2
 -- and 1.6, data/space-age/prototypes/entity/enemies.lua:6424).
-local DRAWN_AT = { biter = 2, smallheavyfoot = 0.9 / 1.2, bigheavyfoot = 1.6 / 1.2 }
+local DRAWN_AT = { biter = 1.7, smallheavyfoot = 0.9 / 1.2, bigheavyfoot = 1.6 / 1.2 }
 
 local ARROWS = "__core__/graphics/arrows/hint-orange-arrow-"
 -- Pixel sizes of the arrow files in the installed game (2.1.24).
@@ -35,12 +35,13 @@ local DIRECTION_ARROWS = {
   north = { "up" }, northeast = { "up", "right" }, east = { "right" }, southeast = { "down", "right" },
   south = { "down" }, southwest = { "down", "left" }, west = { "left" }, northwest = { "up", "left" },
 }
--- The colour of each planet's dirt (dirt_names.COLOURS). Fulgora's is a neutral grey placeholder.
+-- The colour of each planet's dirt (dirt_names.COLOURS). Snow is a blue-grey slush, dark enough to show on Aquilo's
+-- white frozen floor; Fulgora's is the rusty mauve of its sand.
 local TINTS = {
   brown = { r = 0.45, g = 0.3, b = 0.15 },
   ash = { r = 0.12, g = 0.11, b = 0.1 },
-  snow = { r = 0.92, g = 0.94, b = 1 },
-  fulgora = { r = 0.4, g = 0.4, b = 0.42 },
+  snow = { r = 0.38, g = 0.46, b = 0.58 },
+  fulgora = { r = 0.4, g = 0.22, b = 0.36 },
 }
 -- Arrow size per kind of mark (dirt_names.MARKS), so the kinds tell apart in game; a mark drawn from another's sheet
 -- (SHEET_OF) takes that one's.
