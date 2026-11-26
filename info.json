@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "title": "Dirty Floors (Sweepbot extension)",
   "author": "graxx",
+  "homepage": "https://github.com/Fitski/factorio-dirty-floors",
+  "contact": "https://github.com/Fitski/factorio-dirty-floors/issues",
   "factorio_version": "2.1",
-  "description": "Paved floors get dirty again over time, and feet leave dirt where they walk, so Sweepbot always has something to clean.",
+  "description": "Paved floors get dirty again: players, vehicles and enemies leave prints, heavy pollution tints the floor and the ground's plants grow back, so Sweepbot always has something to clean.",
   "dependencies": ["base >= 2.1.0", "Sweepbot >= 2.1.0"]
 }
