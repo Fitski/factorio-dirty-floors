@@ -230,23 +230,25 @@ function footprints.player_moved(player)
     footprints.WALKER_PRINT_EVERY)
 end
 
--- Tyres and legs hold more dirt than feet: a vehicle's trail is VEHICLE_REACH times the footprint distance,
--- and it picks up dirt that many times faster, so a full trail takes as many grass steps as a player's.
-footprints.VEHICLE_REACH = 2
+-- A vehicle's trail is its reach times the footprint distance, and it picks up dirt that many times faster, so a full
+-- trail takes as many grass steps as a player's. Tyres and tracks: as long as a player's. Legs hold more dirt: twice.
+footprints.TYRE_REACH = 1
+footprints.LEG_REACH = 2
 
 -- A vehicle went from tile (x0, y0) to tile (x1, y1) of `surface` since its last look. Its dirt counter is keyed
 -- by its unit_number. `path` (walk_line), when known, holds its real positions and orientations at both looks, so its
 -- marks are drawn where it drove. A legged vehicle (`mark` nil) leaves no print here: its body's steps only make its feet dirty
 -- and clean, and its prints land under its legs (footprints.leg_landed).
 function footprints.vehicle_moved(unit_number, mark, surface, x0, y0, x1, y1, path)
-  walk_line("vehicle", unit_number, mark, surface, x0, y0, x1, y1, footprints.VEHICLE_REACH, nil, path)
+  local reach = mark and footprints.TYRE_REACH or footprints.LEG_REACH
+  walk_line("vehicle", unit_number, mark, surface, x0, y0, x1, y1, reach, nil, path)
 end
 
 -- A legged vehicle's foot landed on tile (x, y) of `surface`: while the vehicle's feet are dirty, a print of `mark`
 -- at their shade, pointing `direction`, when the tile is a paved floor. The landing takes no dirt off: the body's
 -- steps do (footprints.vehicle_moved), so the trail is as long as before the prints went under the legs.
 function footprints.leg_landed(unit_number, mark, surface, x, y, direction)
-  local distance = mod_settings.get(names.setting_footprint_distance) * footprints.VEHICLE_REACH
+  local distance = mod_settings.get(names.setting_footprint_distance) * footprints.LEG_REACH
   local shade, colour = feet.shade("vehicle", unit_number, distance)
   if not shade then return end
   if not paved_floors.is_paved(surface.get_tile(x, y).name) then return end

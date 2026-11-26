@@ -20,7 +20,7 @@ an older print keeps your feet dirty, so busy paths stay marked. A print stays u
 
 ## Vehicles
 
-Cars leave tyre marks and tanks leave track marks. Their trails run twice as long as a player's.
+Cars leave tyre marks and tanks leave track marks, fading out as a player's trail does.
 
 ![Car tyre marks and tank tracks on concrete](https://raw.githubusercontent.com/Fitski/factorio-dirty-floors/master/mod-page/vehicles.gif)
 
