@@ -19,12 +19,16 @@
 -- `pollution_with_max_forest_damage`; a pollutant that damages no trees (Gleba's spores) lets plants grow.
 --
 -- A try that needs game calls waits on the work budget (script/budget.lua). All chunks share an allowance of
--- PER_TICK such tries per tick, so a large base grows back slower instead of costing more per tick.
+-- PER_TICK such tries per tick, so a large base grows back slower instead of costing more per tick. A chunk paved
+-- in full holds no natural ground: a visit that owes tries counts its paved tiles once, and an edge try whose
+-- ground lies in such a chunk (its own or a neighbour on the list, as counted at its last visit) is dropped before
+-- it costs the allowance, so the inside of a big floor leaves nearly all the allowance to the chunks at its edges;
+-- only its few middle tries still cost it.
 --
 -- storage.regrowth = { allowance = tries saved up, chunks = { [chunk key] = record }, surfaces = { [surface index] =
 -- record } }. A record holds `hits` (reads of natural ground that found a plant), `samples` (reads of natural
 -- ground), `plants` (names of plants read lately, a ring of PLANTS_KEPT with its next slot in `next`), and for a
--- chunk `owed` (tries owed).
+-- chunk `owed` (tries owed) and `solid` (paved in full at its last visit that owed tries).
 
 local names = require("shared.names")
 local mod_settings = require("script.mod-settings")
@@ -80,6 +84,11 @@ do
     local j = seed % i + 1
     ORDER[i], ORDER[j] = ORDER[j], ORDER[i]
   end
+end
+
+-- The key of chunk (cx, cy) on a surface: the tint's key for its chunk entries (script/tint.lua).
+local function chunk_key(surface_index, cx, cy)
+  return surface_index .. "," .. cx .. "," .. cy
 end
 
 -- The tile of chunk (cx, cy) whose lot is `rank`. The shift per chunk keeps neighbouring chunks from sharing one
@@ -201,8 +210,14 @@ function regrowth.visit(entry, elapsed, tick, amount)
   local tries = math.floor(owed)
   record.owed = owed - tries
   if tries == 0 then return end
+  -- The box stops a quarter tile inside the chunk's edges, so it holds the chunk's own tiles and no neighbour's.
+  local left, top = cx * CHUNK, cy * CHUNK
+  record.solid = surface.count_tiles_filtered({
+    area = { { left + 0.25, top + 0.25 }, { left + CHUNK - 0.25, top + CHUNK - 0.25 } },
+    name = paved_floors.names(),
+  }) == TILES
   local ground = s.surfaces[surface.index]
-  local random = math.random
+  local random, floor = math.random, math.floor
   for done = 1, tries do
     if s.allowance < 1 then
       -- The allowance is spent: the tries left wait for the next visit.
@@ -231,11 +246,15 @@ function regrowth.visit(entry, elapsed, tick, amount)
       if rank < n * (regrowth.REACH - distance + 1) / regrowth.REACH then
         local x, y = tile_at(cx, cy, rank)
         local way = DIRECTIONS[random(1, 8)]
-        budget.add({
-          kind = JOB, surface = surface, x = x, y = y, chunk = entry.key,
-          ground_x = x + way[1] * distance, ground_y = y + way[2] * distance,
-        })
-        s.allowance = s.allowance - 1
+        local ground_x, ground_y = x + way[1] * distance, y + way[2] * distance
+        local gx, gy = floor(ground_x / CHUNK), floor(ground_y / CHUNK)
+        local home = (gx == cx and gy == cy) and record or s.chunks[chunk_key(surface.index, gx, gy)]
+        if not (home and home.solid) then
+          budget.add({
+            kind = JOB, surface = surface, x = x, y = y, chunk = entry.key, ground_x = ground_x, ground_y = ground_y,
+          })
+          s.allowance = s.allowance - 1
+        end
       end
     end
   end
