@@ -11,8 +11,7 @@ A Factorio 2.1 mod that makes paved floors dirty again, so Klaudia's
 Requires [Sweepbot](https://mods.factorio.com/mod/Sweepbot) by Klaudia: Dirty Floors makes the dirt, Sweepbot cleans
 it up.
 
-See the [mod page](https://mods.factorio.com/mod/dirty-floors) for GIFs of every feature, the settings and questions.
-
+See the [mod page](https://mods.factorio.com/mod/dirty-floors)
 ## Credits
 
 - Dirty Floors is my first mod. I designed it, but with AI; Claude was my programming tool, not an autopilot: this
