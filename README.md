@@ -15,8 +15,8 @@ See the [mod page](https://mods.factorio.com/mod/dirty-floors) for GIFs of every
 
 ## Credits
 
-- Dirty Floors is graxx's first mod: designed by him, built with Claude as his programming tool. The mod page's
-  About section tells more.
+- Dirty Floors is my first mod. I designed it, but with AI; Claude was my programming tool, not an autopilot: this
+  mod is not vibe-coded.
 - The idea: bekaak, in the "Dirty floors!" thread on Sweepbot's discussion page.
 - [Sweepbot](https://mods.factorio.com/mod/Sweepbot) by Klaudia (MIT). Dirty Floors is an extension of Sweepbot and ships none of its files.
 - The marks were modelled in [Blender](https://www.blender.org).
