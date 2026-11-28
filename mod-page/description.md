@@ -80,8 +80,8 @@ more. Measured on a stress test map (Ryzen 7 9800X3D, script time per tick, aver
 
 | Load | Time per tick |
 |---|---|
-| Normal play (idle base, vehicles driving) | under 0.07 ms |
-| Stress test (300 biters and 40 pentapods attacking, vehicles, a demolisher, heavy pollution) | under 0.19 ms |
+| Normal play (idle base, vehicles driving) | under 0.1 ms |
+| Stress test (300 biters and 40 pentapods attacking, vehicles, a demolisher, heavy pollution) | about 0.2 ms |
 
 **Can I add it to an existing save?**
 Yes. It finds the vehicles, demolishers and floors already there.

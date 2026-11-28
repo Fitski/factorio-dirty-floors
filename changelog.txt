@@ -1,6 +1,6 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.1.0
-Date: ????
+Date: 2026-11-28
   Major Features:
     - First release: paved floors get dirty again, so Sweepbot always has something to clean.
     - Players, vehicles and enemies leave prints on paved floors.

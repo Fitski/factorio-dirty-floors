@@ -1,0 +1,57 @@
+name: Bug report
+description: Something in Dirty Floors does not work as it should.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. A bug that can be reproduced gets fixed fastest.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected to see instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How to make it happen again, step by step.
+      placeholder: |
+        1. Place concrete
+        2. Walk over it from the grass
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: factorio-version
+    attributes:
+      label: Factorio version
+      placeholder: "2.1.24"
+    validations:
+      required: true
+  - type: input
+    id: mod-version
+    attributes:
+      label: Dirty Floors version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods
+      description: Your mod list, or the mods that seem involved. The game's log lists them all.
+  - type: textarea
+    id: log
+    attributes:
+      label: Error message or log
+      description: The error text, or factorio-current.log from the game's user data folder.
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots, or a link to a save that shows the problem.
